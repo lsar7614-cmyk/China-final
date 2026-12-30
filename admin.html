@@ -196,6 +196,11 @@
     overflow: hidden;
   }
 
+  .slot-card.active-slot {
+    border-color: #10c98f;
+    box-shadow: 0 0 14px rgba(16, 201, 143, 0.35);
+  }
+
   .slot-input {
     width: 100%;
     text-align: center;
@@ -300,7 +305,7 @@
     font-weight: 600;
   }
 
-  .field input {
+  .field input, .field select {
     width: 100%;
     padding: 10px 12px;
     border-radius: 10px;
@@ -388,32 +393,32 @@
     </div>
 
     <div class="grid-2 slots">
-      <div class="slot-card">
+      <div class="slot-card" id="card-s9">
         <input type="text" class="slot-input" id="s9" maxlength="2" value="--">
         <div class="slot-divider"></div>
         <div class="slot-time">9:00AM</div>
       </div>
-      <div class="slot-card">
+      <div class="slot-card" id="card-s11">
         <input type="text" class="slot-input" id="s11" maxlength="2" value="--">
         <div class="slot-divider"></div>
         <div class="slot-time">11:00AM</div>
       </div>
-      <div class="slot-card">
+      <div class="slot-card" id="card-s13">
         <input type="text" class="slot-input" id="s13" maxlength="2" value="--">
         <div class="slot-divider"></div>
         <div class="slot-time">1:00PM</div>
       </div>
-      <div class="slot-card">
+      <div class="slot-card" id="card-s15">
         <input type="text" class="slot-input" id="s15" maxlength="2" value="--">
         <div class="slot-divider"></div>
         <div class="slot-time">3:00PM</div>
       </div>
-      <div class="slot-card">
+      <div class="slot-card" id="card-s17">
         <input type="text" class="slot-input" id="s17" maxlength="2" value="--">
         <div class="slot-divider"></div>
         <div class="slot-time">5:00PM</div>
       </div>
-      <div class="slot-card">
+      <div class="slot-card" id="card-s19">
         <input type="text" class="slot-input" id="s19" maxlength="2" value="--">
         <div class="slot-divider"></div>
         <div class="slot-time">7:00PM</div>
@@ -439,6 +444,18 @@
         <input type="date" id="dateInput">
       </div>
       <div class="field">
+        <label>Target Slot for Roll (Auto = First Empty "--")</label>
+        <select id="targetSlotSelect">
+          <option value="auto">Auto (Next empty -- slot)</option>
+          <option value="s9">9:00AM</option>
+          <option value="s11">11:00AM</option>
+          <option value="s13">1:00PM</option>
+          <option value="s15">3:00PM</option>
+          <option value="s17">5:00PM</option>
+          <option value="s19">7:00PM</option>
+        </select>
+      </div>
+      <div class="field">
         <label>Roll Target SET (Optional)</label>
         <input type="text" id="rollSetInput" placeholder="e.g. 1,452.40">
       </div>
@@ -457,6 +474,8 @@
   const DEFAULT_DB_URL = 'https://chain2d-live-default-rtdb.asia-southeast1.firebasedatabase.app';
   const SETTINGS_KEY = 'chain_2d_admin_settings';
   const CACHE_KEY = 'chain_2d_cache';
+  const SLOT_IDS = ['s9', 's11', 's13', 's15', 's17', 's19'];
+  let rollTimer = null;
 
   function getSettings() {
     try {
@@ -464,6 +483,7 @@
       return {
         dbUrl: s.dbUrl || DEFAULT_DB_URL,
         dateLabel: s.dateLabel || new Date().toISOString().slice(0, 10),
+        targetSlot: s.targetSlot || 'auto',
         rollSetVal: s.rollSetVal || '',
         rollMarketVal: s.rollMarketVal || ''
       };
@@ -471,6 +491,7 @@
       return {
         dbUrl: DEFAULT_DB_URL,
         dateLabel: new Date().toISOString().slice(0, 10),
+        targetSlot: 'auto',
         rollSetVal: '',
         rollMarketVal: ''
       };
@@ -488,6 +509,7 @@
     const s = getSettings();
     document.getElementById('dbUrlInput').value = s.dbUrl.includes('YOUR-PROJECT-ID') ? '' : s.dbUrl;
     document.getElementById('dateInput').value = s.dateLabel;
+    document.getElementById('targetSlotSelect').value = s.targetSlot || 'auto';
     document.getElementById('rollSetInput').value = s.rollSetVal;
     document.getElementById('rollValInput').value = s.rollMarketVal;
     document.getElementById('settingsModal').classList.add('open');
@@ -500,10 +522,11 @@
   function saveSettings() {
     const dbUrl = document.getElementById('dbUrlInput').value.trim().replace(/\/+$/, '') || DEFAULT_DB_URL;
     const dateLabel = document.getElementById('dateInput').value || new Date().toISOString().slice(0, 10);
+    const targetSlot = document.getElementById('targetSlotSelect').value || 'auto';
     const rollSetVal = document.getElementById('rollSetInput').value.trim();
     const rollMarketVal = document.getElementById('rollValInput').value.trim();
 
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ dbUrl, dateLabel, rollSetVal, rollMarketVal }));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ dbUrl, dateLabel, targetSlot, rollSetVal, rollMarketVal }));
     updateStatusPill();
     closeSettings();
     showMsg('Settings saved', '#10c98f');
@@ -513,7 +536,30 @@
     const el = document.getElementById('msg');
     el.style.color = color;
     el.textContent = text;
-    setTimeout(() => { el.textContent = ''; }, 3500);
+    setTimeout(() => {
+      if (el.textContent === text) el.textContent = '';
+    }, 4000);
+  }
+
+  function getTargetSlotId() {
+    const s = getSettings();
+    if (s.targetSlot && s.targetSlot !== 'auto') {
+      return s.targetSlot;
+    }
+    for (const id of SLOT_IDS) {
+      const val = document.getElementById(id).value.trim();
+      if (val === '' || val === '--') {
+        return id;
+      }
+    }
+    return null;
+  }
+
+  function highlightSlot(slotId) {
+    SLOT_IDS.forEach(id => {
+      const card = document.getElementById('card-' + id);
+      if (card) card.classList.toggle('active-slot', id === slotId);
+    });
   }
 
   function fillForm(d) {
@@ -547,7 +593,7 @@
     } catch (e) {}
   }
 
-  async function saveData(withRoll) {
+  async function saveData(withRoll, rollFinishedSlot = null) {
     const s = getSettings();
     const targetNum = (document.getElementById('main2d').value.trim() || '00').padStart(2, '0').slice(-2);
     const now = Date.now();
@@ -567,6 +613,7 @@
       rollStart: withRoll ? now : 0,
       rollDuration: withRoll ? 60000 : 0,
       rollTarget: targetNum,
+      rollTargetSlot: withRoll ? (getTargetSlotId() || '') : '',
       rollSetVal: s.rollSetVal || '',
       rollMarketVal: s.rollMarketVal || ''
     };
@@ -578,7 +625,11 @@
       return;
     }
 
-    showMsg(withRoll ? 'Starting 1-minute roll...' : 'Syncing to DB...', '#ffd54f');
+    if (rollFinishedSlot) {
+      showMsg('Auto-saved ' + targetNum + ' to slot!', '#10c98f');
+    } else {
+      showMsg(withRoll ? 'Starting 1-minute roll...' : 'Syncing to DB...', '#ffd54f');
+    }
 
     try {
       const res = await fetch(s.dbUrl + '/chain2d.json', {
@@ -587,14 +638,37 @@
         body: JSON.stringify(data)
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      showMsg(withRoll ? '1-Minute Roll Active!' : 'Updated successfully!', '#10c98f');
+      if (withRoll) {
+        showMsg('1-Min Roll Active! Will auto-fill slot...', '#10c98f');
+      } else if (!rollFinishedSlot) {
+        showMsg('Updated successfully!', '#10c98f');
+      }
     } catch (e) {
       showMsg('DB Error: Check Settings URL / Rules', '#ff5252');
     }
   }
 
   function triggerRoll() {
+    if (rollTimer) clearTimeout(rollTimer);
+
+    const targetSlotId = getTargetSlotId();
+    const targetNum = (document.getElementById('main2d').value.trim() || '00').padStart(2, '0').slice(-2);
+
+    if (targetSlotId) {
+      highlightSlot(targetSlotId);
+    }
+
     saveData(true);
+
+    // ၁ မိနစ် (60000 ms) ပြည့်တာနဲ့ အောက်က သက်ဆိုင်ရာ slot အကွက်မှာ ဂဏန်းကို အလိုအလျောက် တန်းထည့်ပြီး DB ထဲ save လုပ်မယ်
+    rollTimer = setTimeout(() => {
+      if (targetSlotId) {
+        document.getElementById(targetSlotId).value = targetNum;
+        highlightSlot(null);
+      }
+      saveData(false, targetSlotId);
+      rollTimer = null;
+    }, 60000);
   }
 
   loadCurrent();
