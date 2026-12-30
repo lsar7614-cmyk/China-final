@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Chain 2D</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: #0d0900;
+    color: #ffffff;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  .city-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background: radial-gradient(circle at 50% 25%, #3d2a00 0%, #1a1200 45%, #070500 100%);
+    overflow: hidden;
+  }
+
+  .city-bg svg {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.48;
+  }
+
+  .city-glow {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(180deg, rgba(18,13,0,0.62) 0%, rgba(18,13,0,0.48) 55%, rgba(8,6,0,0.85) 100%);
+    pointer-events: none;
+  }
+
+  .app {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 430px;
+    min-height: 100vh;
+    padding-bottom: 24px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 16px;
+    background: rgba(18, 14, 2, 0.72);
+    border-bottom: 1px solid rgba(255, 210, 80, 0.16);
+    backdrop-filter: blur(6px);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .badge-2d {
+    border: 1.5px solid #ffd54f;
+    color: #ffd54f;
+    font-weight: 800;
+    font-size: 14px;
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: rgba(255, 213, 79, 0.08);
+    box-shadow: 0 0 8px rgba(255, 213, 79, 0.2);
+  }
+
+  .brand-title {
+    font-size: 20px;
+    font-weight: 800;
+    color: #ffd54f;
+    letter-spacing: 0.5px;
+  }
+
+  .history-btn {
+    border: 1px solid rgba(255, 213, 79, 0.55);
+    background: rgba(255, 213, 79, 0.06);
+    color: #f5d87e;
+    padding: 7px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .main-number-wrap {
+    text-align: center;
+    padding: 24px 16px 12px;
+  }
+
+  .main-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 112px;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 2px;
+  }
+
+  .digit {
+    display: inline-block;
+    min-width: 68px;
+    background: linear-gradient(180deg, #ffe55c 0%, #f5b400 70%, #d48c00 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 18px rgba(255, 196, 0, 0.35));
+    transition: transform 0.08s ease;
+  }
+
+  .digit.rolling {
+    animation: pulseGlow 0.45s infinite alternate;
+  }
+
+  @keyframes pulseGlow {
+    from { filter: drop-shadow(0 0 12px rgba(255, 196, 0, 0.4)); transform: scale(1); }
+    to { filter: drop-shadow(0 0 28px rgba(255, 90, 0, 0.85)); transform: scale(1.06); }
+  }
+
+  .live-badge {
+    display: none;
+    margin: 0 auto 10px;
+    padding: 4px 14px;
+    border-radius: 999px;
+    background: rgba(229, 57, 53, 0.25);
+    border: 1px solid #ff5252;
+    color: #ff8a80;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+  }
+
+  .live-badge.active {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ff5252;
+    animation: blink 0.8s infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  .updated-wrap {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 22px;
+    padding: 0 16px;
+  }
+
+  .updated-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    border: 1.5px solid #ffd54f;
+    background: rgba(15, 12, 3, 0.78);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #f8f2d8;
+    box-shadow: 0 0 14px rgba(255, 213, 79, 0.18);
+  }
+
+  .check-icon {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #10c98f;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #052e20;
+    font-size: 12px;
+    font-weight: 900;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 0 16px;
+  }
+
+  .info-card {
+    background: rgba(20, 15, 3, 0.78);
+    border: 1.5px solid #d4a63a;
+    border-radius: 18px;
+    padding: 16px 12px;
+    text-align: center;
+    backdrop-filter: blur(4px);
+    box-shadow: inset 0 0 16px rgba(255, 200, 50, 0.05);
+  }
+
+  .info-card.value-card {
+    border-color: #b5c452;
+  }
+
+  .info-label {
+    font-size: 14px;
+    color: #f0dfaa;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .info-val {
+    font-size: 22px;
+    font-weight: 800;
+    color: #fff6dc;
+    font-variant-numeric: tabular-nums;
+    transition: color 0.18s ease;
+  }
+
+  .info-val.tick-up {
+    color: #69f0ae;
+  }
+
+  .info-val.tick-down {
+    color: #ff8a80;
+  }
+
+  .slots {
+    margin-top: 16px;
+  }
+
+  .slot-card {
+    position: relative;
+    background: rgba(16, 12, 2, 0.8);
+    border: 1.5px solid #c99b2e;
+    border-radius: 18px;
+    padding: 18px 12px 14px;
+    text-align: center;
+    overflow: hidden;
+    backdrop-filter: blur(4px);
+  }
+
+  .slot-watermark {
+    position: absolute;
+    top: 22px;
+    left: 0;
+    right: 0;
+    font-size: 38px;
+    font-weight: 900;
+    color: rgba(255, 213, 79, 0.12);
+    letter-spacing: 1px;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .slot-num {
+    position: relative;
+    z-index: 1;
+    font-size: 42px;
+    font-weight: 900;
+    color: #fff6d1;
+    line-height: 1.15;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-shadow: 0 0 12px rgba(255, 208, 70, 0.35);
+  }
+
+  .slot-divider {
+    height: 1px;
+    margin: 12px 4px 10px;
+    background: linear-gradient(90deg, transparent 0%, #f5c94d 50%, transparent 100%);
+  }
+
+  .slot-time {
+    font-size: 16px;
+    font-weight: 700;
+    color: #f8f0d8;
+  }
+
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.9; }
+    50% { opacity: 0.3; }
+  }
+  .twinkle { animation: twinkle 2.8s infinite ease-in-out; }
+  .twinkle-slow { animation: twinkle 4.2s infinite ease-in-out; }
+</style>
+</head>
+<body>
+
+  <div class="city-bg">
+    <svg viewBox="0 0 430 860" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+      <g fill="#120c02">
+        <rect x="0" y="340" width="48" height="520"/>
+        <rect x="44" y="290" width="52" height="570"/>
+        <rect x="102" y="380" width="40" height="480"/>
+        <rect x="148" y="250" width="58" height="610"/>
+        <rect x="215" y="310" width="48" height="550"/>
+        <rect x="270" y="220" width="60" height="640"/>
+        <rect x="338" y="300" width="46" height="560"/>
+        <rect x="380" y="350" width="55" height="510"/>
+      </g>
+      <g stroke="#d49b24" fill="none" opacity="0.72">
+        <line x1="125" y1="100" x2="125" y2="520" stroke-width="3"/>
+        <line x1="112" y1="520" x2="125" y2="390" stroke-width="2.5"/>
+        <line x1="138" y1="520" x2="125" y2="390" stroke-width="2.5"/>
+        <circle cx="125" cy="185" r="14" fill="#b8292f" stroke="#ffd54f" stroke-width="2"/>
+        <circle cx="125" cy="310" r="22" fill="#d48806" stroke="#ffe58f" stroke-width="2"/>
+        <circle cx="125" cy="405" r="12" fill="#b8292f" stroke="#ffd54f" stroke-width="2"/>
+      </g>
+      <g fill="#ffd54f">
+        <rect class="twinkle" x="15" y="370" width="6" height="4"/>
+        <rect x="28" y="370" width="6" height="4"/>
+        <rect class="twinkle-slow" x="15" y="395" width="6" height="4"/>
+        <rect x="55" y="320" width="8" height="5"/>
+        <rect class="twinkle" x="72" y="320" width="8" height="5"/>
+        <rect x="55" y="345" width="8" height="5"/>
+        <rect x="160" y="280" width="9" height="5"/>
+        <rect class="twinkle" x="178" y="280" width="9" height="5"/>
+        <rect x="160" y="310" width="9" height="5"/>
+        <rect class="twinkle-slow" x="178" y="340" width="9" height="5"/>
+        <rect x="282" y="250" width="10" height="5"/>
+        <rect class="twinkle" x="302" y="250" width="10" height="5"/>
+        <rect x="282" y="280" width="10" height="5"/>
+        <rect class="twinkle-slow" x="348" y="330" width="7" height="4"/>
+        <rect x="362" y="330" width="7" height="4"/>
+        <rect x="392" y="380" width="7" height="4"/>
+      </g>
+      <g class="twinkle-slow">
+        <circle cx="42" cy="610" r="10" fill="#e53935"/>
+        <circle cx="95" cy="600" r="8" fill="#ff5252"/>
+        <circle cx="210" cy="620" r="9" fill="#e53935"/>
+        <circle cx="315" cy="605" r="10" fill="#d32f2f"/>
+        <circle cx="385" cy="618" r="8" fill="#ff5252"/>
+      </g>
+      <rect x="0" y="790" width="430" height="70" fill="#1a0f00" opacity="0.9"/>
+      <g opacity="0.6">
+        <ellipse cx="70" cy="825" rx="38" ry="6" fill="#ffca28"/>
+        <ellipse cx="215" cy="832" rx="52" ry="7" fill="#ff7043"/>
+        <ellipse cx="355" cy="822" rx="40" ry="6" fill="#ffd54f"/>
+      </g>
+    </svg>
+  </div>
+  <div class="city-glow"></div>
+
+  <div class="app">
+    <div class="header">
+      <div class="brand">
+        <div class="badge-2d">2D</div>
+        <div class="brand-title">Chain 2D</div>
+      </div>
+      <div class="history-btn" id="dateBadge">History</div>
+    </div>
+
+    <div class="main-number-wrap">
+      <div class="live-badge" id="liveBadge">
+        <span class="live-dot"></span>
+        <span id="liveText">LIVE DRAWING...</span>
+      </div>
+      <div class="main-number">
+        <span class="digit" id="d1">0</span>
+        <span class="digit" id="d2">0</span>
+      </div>
+    </div>
+
+    <div class="updated-wrap">
+      <div class="updated-pill">
+        <span id="updatedText">Updated = 12/31/2026, 3:44:14 AM</span>
+        <span class="check-icon">✓</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="info-card">
+        <div class="info-label">SET</div>
+        <div class="info-val" id="setVal">1,451.98</div>
+      </div>
+      <div class="info-card value-card">
+        <div class="info-label">Value</div>
+        <div class="info-val" id="marketVal">41,483.79</div>
+      </div>
+    </div>
+
+    <div class="grid-2 slots">
+      <div class="slot-card">
+        <div class="slot-watermark">Chain</div>
+        <div class="slot-num" id="s9">--</div>
+        <div class="slot-divider"></div>
+        <div class="slot-time">9:00AM</div>
+      </div>
+      <div class="slot-card">
+        <div class="slot-watermark">Chain</div>
+        <div class="slot-num" id="s11">--</div>
+        <div class="slot-divider"></div>
+        <div class="slot-time">11:00AM</div>
+      </div>
+      <div class="slot-card">
+        <div class="slot-watermark">Chain</div>
+        <div class="slot-num" id="s13">--</div>
+        <div class="slot-divider"></div>
+        <div class="slot-time">1:00PM</div>
+      </div>
+      <div class="slot-card">
+        <div class="slot-watermark">Chain</div>
+        <div class="slot-num" id="s15">--</div>
+        <div class="slot-divider"></div>
+        <div class="slot-time">3:00PM</div>
+      </div>
+      <div class="slot-card">
+        <div class="slot-watermark">Chain</div>
+        <div class="slot-num" id="s17">--</div>
+        <div class="slot-divider"></div>
+        <div class="slot-time">5:00PM</div>
+      </div>
+      <div class="slot-card">
+        <div class="slot-watermark">Chain</div>
+        <div class="slot-num" id="s19">--</div>
+        <div class="slot-divider"></div>
+        <div class="slot-time">7:00PM</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // >>> PASTE YOUR FIREBASE DATABASE URL HERE <<<
+  const DB_URL = 'https://chain2d-live-default-rtdb.asia-southeast1.firebasedatabase.app';
+  const DATA_ENDPOINT = DB_URL + '/chain2d.json';
+  const CACHE_KEY = 'chain_2d_cache';
+
+  let lastRollState = null;
+  let rollTimer = null;
+  let marketTimer = null;
+  let idleTimer = null;
+  let currentData = null;
+  let liveSetNum = 1451.98;
+  let liveValNum = 41483.79;
+
+  function parseNum(str, fallback) {
+    const n = parseFloat(String(str || '').replace(/,/g, ''));
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function formatNum(num) {
+    return num.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function setMarketDisplay(setStr, valStr, dirSet, dirVal) {
+    const setEl = document.getElementById('setVal');
+    const valEl = document.getElementById('marketVal');
+    setEl.textContent = setStr;
+    valEl.textContent = valStr;
+    setEl.classList.remove('tick-up', 'tick-down');
+    valEl.classList.remove('tick-up', 'tick-down');
+    if (dirSet) setEl.classList.add(dirSet);
+    if (dirVal) valEl.classList.add(dirVal);
+  }
+
+  function setMainDigits(numStr, isRolling) {
+    const clean = (numStr || '00').toString().padStart(2, '0').slice(-2);
+    const d1El = document.getElementById('d1');
+    const d2El = document.getElementById('d2');
+    d1El.textContent = clean[0];
+    d2El.textContent = clean[1];
+    if (isRolling) {
+      d2El.classList.add('rolling');
+    } else {
+      d2El.classList.remove('rolling');
+    }
+  }
+
+  function startIdleMarketTicker() {
+    if (idleTimer) return;
+    idleTimer = setInterval(() => {
+      if (lastRollState) return;
+
+      const baseSet = currentData ? parseNum(currentData.setVal, 1451.98) : 1451.98;
+      const baseVal = currentData ? parseNum(currentData.marketVal, 41483.79) : 41483.79;
+
+      const deltaSet = (Math.random() - 0.5) * 1.4;
+      const deltaVal = (Math.random() - 0.5) * 65;
+
+      let nextSet = liveSetNum + deltaSet;
+      let nextVal = liveValNum + deltaVal;
+
+      if (Math.abs(nextSet - baseSet) > 8) nextSet = baseSet + (Math.random() - 0.5) * 3;
+      if (Math.abs(nextVal - baseVal) > 350) nextVal = baseVal + (Math.random() - 0.5) * 120;
+
+      const dirSet = nextSet >= liveSetNum ? 'tick-up' : 'tick-down';
+      const dirVal = nextVal >= liveValNum ? 'tick-up' : 'tick-down';
+
+      liveSetNum = nextSet;
+      liveValNum = nextVal;
+
+      setMarketDisplay(formatNum(liveSetNum), formatNum(liveValNum), dirSet, dirVal);
+    }, 1200);
+  }
+
+  function startMarketMotion(d, startMs, durationMs) {
+    if (marketTimer) clearInterval(marketTimer);
+
+    const baseSet = parseNum(d.setVal, 1451.98);
+    const baseVal = parseNum(d.marketVal, 41483.79);
+    const targetSet = d.rollSetVal ? parseNum(d.rollSetVal, baseSet) : baseSet;
+    const targetVal = d.rollMarketVal ? parseNum(d.rollMarketVal, baseVal) : baseVal;
+
+    let simSet = baseSet;
+    let simVal = baseVal;
+
+    marketTimer = setInterval(() => {
+      const elapsed = Date.now() - startMs;
+      const remaining = durationMs - elapsed;
+
+      if (remaining <= 0) {
+        clearInterval(marketTimer);
+        liveSetNum = targetSet;
+        liveValNum = targetVal;
+        setMarketDisplay(formatNum(targetSet), formatNum(targetVal), '', '');
+        return;
+      }
+
+      const progress = Math.min(1, Math.max(0, elapsed / durationMs));
+      const jitterSet = (Math.random() - 0.5) * 4.2 * (1 - progress * 0.7);
+      const jitterVal = (Math.random() - 0.5) * 185 * (1 - progress * 0.7);
+
+      const nextSet = baseSet + (targetSet - baseSet) * progress + jitterSet;
+      const nextVal = baseVal + (targetVal - baseVal) * progress + jitterVal;
+
+      const dirSet = nextSet >= simSet ? 'tick-up' : 'tick-down';
+      const dirVal = nextVal >= simVal ? 'tick-up' : 'tick-down';
+
+      simSet = nextSet;
+      simVal = nextVal;
+      liveSetNum = nextSet;
+      liveValNum = nextVal;
+
+      setMarketDisplay(formatNum(simSet), formatNum(simVal), dirSet, dirVal);
+    }, 550);
+  }
+
+  function startOneMinuteRoll(d, startMs, durationMs) {
+    if (rollTimer) clearTimeout(rollTimer);
+    startMarketMotion(d, startMs, durationMs);
+
+    const cleanTarget = (d.rollTarget || d.main2d || '00').toString().padStart(2, '0').slice(-2);
+    const firstDigit = cleanTarget[0];
+    const targetSecond = parseInt(cleanTarget[1], 10);
+    const liveBadge = document.getElementById('liveBadge');
+    const liveText = document.getElementById('liveText');
+
+    let currentSecond = 0;
+
+    function tick() {
+      const elapsed = Date.now() - startMs;
+      const remaining = durationMs - elapsed;
+
+      if (remaining <= 0) {
+        setMainDigits(cleanTarget, false);
+        liveBadge.classList.remove('active');
+        lastRollState = null;
+        return;
+      }
+
+      liveBadge.classList.add('active');
+      liveText.textContent = 'LIVE • ' + Math.ceil(remaining / 1000) + 's';
+
+      const progress = Math.min(1, Math.max(0, elapsed / durationMs));
+      const delay = Math.round(90 + Math.pow(progress, 2.4) * 1050);
+
+      currentSecond = remaining < 1800 ? targetSecond : (currentSecond + 1) % 10;
+      setMainDigits(firstDigit + String(currentSecond), true);
+      rollTimer = setTimeout(tick, delay);
+    }
+
+    tick();
+  }
+
+  function renderData(d) {
+    if (!d) return;
+    const isFirstLoad = !currentData;
+    currentData = d;
+
+    if (isFirstLoad) {
+      liveSetNum = parseNum(d.setVal, 1451.98);
+      liveValNum = parseNum(d.marketVal, 41483.79);
+      setMarketDisplay(formatNum(liveSetNum), formatNum(liveValNum), '', '');
+    }
+
+    document.getElementById('s9').textContent = d.s9 || '--';
+    document.getElementById('s11').textContent = d.s11 || '--';
+    document.getElementById('s13').textContent = d.s13 || '--';
+    document.getElementById('s15').textContent = d.s15 || '--';
+    document.getElementById('s17').textContent = d.s17 || '--';
+    document.getElementById('s19').textContent = d.s19 || '--';
+
+    document.getElementById('dateBadge').textContent = d.dateLabel || 'History';
+    document.getElementById('updatedText').textContent = 'Updated = ' + (d.updated || new Date().toLocaleString());
+
+    const now = Date.now();
+    const rollStart = Number(d.rollStart || 0);
+    const rollDuration = Number(d.rollDuration || 60000);
+    const rollTarget = d.rollTarget || d.main2d || '00';
+
+    if (rollStart > 0 && now >= rollStart && now < rollStart + rollDuration) {
+      const stateKey = rollStart + '_' + rollTarget;
+      if (lastRollState !== stateKey) {
+        lastRollState = stateKey;
+        startOneMinuteRoll(d, rollStart, rollDuration);
+      }
+    } else {
+      lastRollState = null;
+      if (rollTimer) clearTimeout(rollTimer);
+      if (marketTimer) clearInterval(marketTimer);
+      document.getElementById('liveBadge').classList.remove('active');
+      setMainDigits(d.main2d || '00', false);
+    }
+  }
+
+  async function loadData() {
+    try {
+      const cached = localStorage.getItem(CACHE_KEY);
+      if (cached && !currentData) renderData(JSON.parse(cached));
+
+      if (!DB_URL || DB_URL.includes('YOUR-PROJECT-ID')) return;
+      const res = await fetch(DATA_ENDPOINT + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const d = await res.json();
+      if (d) {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(d));
+        renderData(d);
+      }
+    } catch (e) {}
+  }
+
+  loadData();
+  startIdleMarketTicker();
+  setInterval(loadData, 2000);
+</script>
+</body>
+</html>
