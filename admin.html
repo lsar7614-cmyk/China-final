@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Chain 2D Admin</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: #0d0900;
+    color: #ffffff;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  .city-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background: radial-gradient(circle at 50% 25%, #3d2a00 0%, #1a1200 45%, #070500 100%);
+    overflow: hidden;
+  }
+
+  .city-bg svg {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.48;
+  }
+
+  .city-glow {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(180deg, rgba(18,13,0,0.62) 0%, rgba(18,13,0,0.48) 55%, rgba(8,6,0,0.85) 100%);
+    pointer-events: none;
+  }
+
+  .app {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 430px;
+    min-height: 100vh;
+    padding-bottom: 28px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 16px;
+    background: rgba(18, 14, 2, 0.72);
+    border-bottom: 1px solid rgba(255, 210, 80, 0.16);
+    backdrop-filter: blur(6px);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .badge-2d {
+    border: 1.5px solid #ffd54f;
+    color: #ffd54f;
+    font-weight: 800;
+    font-size: 13px;
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: rgba(255, 213, 79, 0.08);
+  }
+
+  .brand-title {
+    font-size: 19px;
+    font-weight: 800;
+    color: #ffd54f;
+  }
+
+  .settings-btn {
+    border: 1px solid rgba(255, 213, 79, 0.55);
+    background: rgba(255, 213, 79, 0.08);
+    color: #ffd54f;
+    padding: 7px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .main-number-wrap {
+    text-align: center;
+    padding: 18px 16px 8px;
+  }
+
+  .main-input {
+    width: 170px;
+    text-align: center;
+    font-size: 82px;
+    font-weight: 900;
+    line-height: 1;
+    background: rgba(20, 15, 3, 0.55);
+    border: 1.5px dashed rgba(255, 213, 79, 0.5);
+    border-radius: 20px;
+    color: #ffd54f;
+    outline: none;
+    padding: 8px;
+  }
+
+  .status-pill-wrap {
+    display: flex;
+    justify-content: center;
+    margin: 12px 0 18px;
+    padding: 0 16px;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 16px;
+    border-radius: 999px;
+    border: 1px solid #ffd54f;
+    background: rgba(15, 12, 3, 0.8);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #f8f2d8;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 0 16px;
+  }
+
+  .info-card {
+    background: rgba(20, 15, 3, 0.82);
+    border: 1.5px solid #d4a63a;
+    border-radius: 18px;
+    padding: 12px 10px;
+    text-align: center;
+    backdrop-filter: blur(4px);
+  }
+
+  .info-card.value-card {
+    border-color: #b5c452;
+  }
+
+  .info-label {
+    font-size: 12.5px;
+    color: #f0dfaa;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .card-input {
+    width: 100%;
+    text-align: center;
+    font-size: 19px;
+    font-weight: 800;
+    color: #fff6dc;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 213, 79, 0.25);
+    border-radius: 10px;
+    padding: 6px;
+    outline: none;
+  }
+
+  .slots {
+    margin-top: 14px;
+  }
+
+  .slot-card {
+    position: relative;
+    background: rgba(16, 12, 2, 0.82);
+    border: 1.5px solid #c99b2e;
+    border-radius: 18px;
+    padding: 14px 10px 12px;
+    text-align: center;
+    overflow: hidden;
+  }
+
+  .slot-input {
+    width: 100%;
+    text-align: center;
+    font-size: 34px;
+    font-weight: 900;
+    color: #fff6d1;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 213, 79, 0.22);
+    border-radius: 12px;
+    padding: 4px 0;
+    outline: none;
+  }
+
+  .slot-divider {
+    height: 1px;
+    margin: 10px 4px 8px;
+    background: linear-gradient(90deg, transparent 0%, #f5c94d 50%, transparent 100%);
+  }
+
+  .slot-time {
+    font-size: 14px;
+    font-weight: 700;
+    color: #f8f0d8;
+  }
+
+  .action-bar {
+    padding: 16px 16px 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .btn {
+    padding: 13px 10px;
+    border-radius: 14px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    border: none;
+    text-align: center;
+  }
+
+  .btn-save {
+    background: linear-gradient(180deg, #ffe066 0%, #e0a300 100%);
+    color: #140d00;
+  }
+
+  .btn-roll {
+    background: linear-gradient(180deg, #ff6e40 0%, #d84315 100%);
+    color: #ffffff;
+  }
+
+  .msg {
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: #10c98f;
+    margin-top: 10px;
+    min-height: 18px;
+    padding: 0 16px;
+  }
+
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(0, 0, 0, 0.78);
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal {
+    width: 100%;
+    max-width: 390px;
+    background: #1a1304;
+    border: 1.5px solid #ffd54f;
+    border-radius: 20px;
+    padding: 20px;
+  }
+
+  .modal h2 {
+    font-size: 18px;
+    color: #ffd54f;
+    margin-bottom: 14px;
+  }
+
+  .field {
+    margin-bottom: 12px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 12.5px;
+    color: #f0dfaa;
+    margin-bottom: 5px;
+    font-weight: 600;
+  }
+
+  .field input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #8a6d23;
+    background: #0d0900;
+    color: #ffd54f;
+    font-size: 14px;
+    font-weight: 600;
+    outline: none;
+  }
+
+  .modal-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .btn-outline {
+    background: transparent;
+    border: 1.5px solid #d4a63a;
+    color: #ffd54f;
+  }
+</style>
+</head>
+<body>
+
+  <div class="city-bg">
+    <svg viewBox="0 0 430 860" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+      <g fill="#120c02">
+        <rect x="0" y="340" width="48" height="520"/>
+        <rect x="44" y="290" width="52" height="570"/>
+        <rect x="102" y="380" width="40" height="480"/>
+        <rect x="148" y="250" width="58" height="610"/>
+        <rect x="215" y="310" width="48" height="550"/>
+        <rect x="270" y="220" width="60" height="640"/>
+        <rect x="338" y="300" width="46" height="560"/>
+        <rect x="380" y="350" width="55" height="510"/>
+      </g>
+      <g stroke="#d49b24" fill="none" opacity="0.72">
+        <line x1="125" y1="100" x2="125" y2="520" stroke-width="3"/>
+        <line x1="112" y1="520" x2="125" y2="390" stroke-width="2.5"/>
+        <line x1="138" y1="520" x2="125" y2="390" stroke-width="2.5"/>
+        <circle cx="125" cy="185" r="14" fill="#b8292f" stroke="#ffd54f" stroke-width="2"/>
+        <circle cx="125" cy="310" r="22" fill="#d48806" stroke="#ffe58f" stroke-width="2"/>
+        <circle cx="125" cy="405" r="12" fill="#b8292f" stroke="#ffd54f" stroke-width="2"/>
+      </g>
+      <g fill="#ffd54f">
+        <rect x="15" y="370" width="6" height="4"/>
+        <rect x="55" y="320" width="8" height="5"/>
+        <rect x="160" y="280" width="9" height="5"/>
+        <rect x="282" y="250" width="10" height="5"/>
+        <rect x="348" y="330" width="7" height="4"/>
+      </g>
+      <rect x="0" y="790" width="430" height="70" fill="#1a0f00" opacity="0.9"/>
+    </svg>
+  </div>
+  <div class="city-glow"></div>
+
+  <div class="app">
+    <div class="header">
+      <div class="brand">
+        <div class="badge-2d">ADMIN</div>
+        <div class="brand-title">Chain 2D</div>
+      </div>
+      <button class="settings-btn" onclick="openSettings()">⚙ Settings</button>
+    </div>
+
+    <div class="main-number-wrap">
+      <input type="text" class="main-input" id="main2d" maxlength="2" value="00">
+    </div>
+
+    <div class="status-pill-wrap">
+      <div class="status-pill" id="statusPill">Date: Not set • Tap Settings</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="info-card">
+        <div class="info-label">SET</div>
+        <input type="text" class="card-input" id="setVal" value="1,451.98">
+      </div>
+      <div class="info-card value-card">
+        <div class="info-label">Value</div>
+        <input type="text" class="card-input" id="marketVal" value="41,483.79">
+      </div>
+    </div>
+
+    <div class="grid-2 slots">
+      <div class="slot-card">
+        <input type="text" class="slot-input" id="s9" maxlength="2" value="--">
+        <div class="slot-divider"></div>
+        <div class="slot-time">9:00AM</div>
+      </div>
+      <div class="slot-card">
+        <input type="text" class="slot-input" id="s11" maxlength="2" value="--">
+        <div class="slot-divider"></div>
+        <div class="slot-time">11:00AM</div>
+      </div>
+      <div class="slot-card">
+        <input type="text" class="slot-input" id="s13" maxlength="2" value="--">
+        <div class="slot-divider"></div>
+        <div class="slot-time">1:00PM</div>
+      </div>
+      <div class="slot-card">
+        <input type="text" class="slot-input" id="s15" maxlength="2" value="--">
+        <div class="slot-divider"></div>
+        <div class="slot-time">3:00PM</div>
+      </div>
+      <div class="slot-card">
+        <input type="text" class="slot-input" id="s17" maxlength="2" value="--">
+        <div class="slot-divider"></div>
+        <div class="slot-time">5:00PM</div>
+      </div>
+      <div class="slot-card">
+        <input type="text" class="slot-input" id="s19" maxlength="2" value="--">
+        <div class="slot-divider"></div>
+        <div class="slot-time">7:00PM</div>
+      </div>
+    </div>
+
+    <div class="action-bar">
+      <button class="btn btn-roll" onclick="triggerRoll()">Start 1-Min Roll</button>
+      <button class="btn btn-save" onclick="saveData(false)">Save & Update</button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <h2>Settings</h2>
+      <div class="field">
+        <label>Database Link (Firebase Realtime DB URL)</label>
+        <input type="text" id="dbUrlInput" placeholder="https://your-project-default-rtdb.firebaseio.com">
+      </div>
+      <div class="field">
+        <label>Save Date Label</label>
+        <input type="date" id="dateInput">
+      </div>
+      <div class="field">
+        <label>Roll Target SET (Optional)</label>
+        <input type="text" id="rollSetInput" placeholder="e.g. 1,452.40">
+      </div>
+      <div class="field">
+        <label>Roll Target Value (Optional)</label>
+        <input type="text" id="rollValInput" placeholder="e.g. 41,520.10">
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" onclick="closeSettings()">Close</button>
+        <button class="btn btn-save" onclick="saveSettings()">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const DEFAULT_DB_URL = 'https://chain2d-live-default-rtdb.asia-southeast1.firebasedatabase.app';
+  const SETTINGS_KEY = 'chain_2d_admin_settings';
+  const CACHE_KEY = 'chain_2d_cache';
+
+  function getSettings() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+      return {
+        dbUrl: s.dbUrl || DEFAULT_DB_URL,
+        dateLabel: s.dateLabel || new Date().toISOString().slice(0, 10),
+        rollSetVal: s.rollSetVal || '',
+        rollMarketVal: s.rollMarketVal || ''
+      };
+    } catch (e) {
+      return {
+        dbUrl: DEFAULT_DB_URL,
+        dateLabel: new Date().toISOString().slice(0, 10),
+        rollSetVal: '',
+        rollMarketVal: ''
+      };
+    }
+  }
+
+  function updateStatusPill() {
+    const s = getSettings();
+    const dbOk = s.dbUrl && !s.dbUrl.includes('YOUR-PROJECT-ID');
+    document.getElementById('statusPill').textContent =
+      'Date: ' + s.dateLabel + ' • DB: ' + (dbOk ? 'Connected' : 'Not Set');
+  }
+
+  function openSettings() {
+    const s = getSettings();
+    document.getElementById('dbUrlInput').value = s.dbUrl.includes('YOUR-PROJECT-ID') ? '' : s.dbUrl;
+    document.getElementById('dateInput').value = s.dateLabel;
+    document.getElementById('rollSetInput').value = s.rollSetVal;
+    document.getElementById('rollValInput').value = s.rollMarketVal;
+    document.getElementById('settingsModal').classList.add('open');
+  }
+
+  function closeSettings() {
+    document.getElementById('settingsModal').classList.remove('open');
+  }
+
+  function saveSettings() {
+    const dbUrl = document.getElementById('dbUrlInput').value.trim().replace(/\/+$/, '') || DEFAULT_DB_URL;
+    const dateLabel = document.getElementById('dateInput').value || new Date().toISOString().slice(0, 10);
+    const rollSetVal = document.getElementById('rollSetInput').value.trim();
+    const rollMarketVal = document.getElementById('rollValInput').value.trim();
+
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ dbUrl, dateLabel, rollSetVal, rollMarketVal }));
+    updateStatusPill();
+    closeSettings();
+    showMsg('Settings saved', '#10c98f');
+  }
+
+  function showMsg(text, color) {
+    const el = document.getElementById('msg');
+    el.style.color = color;
+    el.textContent = text;
+    setTimeout(() => { el.textContent = ''; }, 3500);
+  }
+
+  function fillForm(d) {
+    if (!d) return;
+    document.getElementById('main2d').value = d.main2d || '00';
+    document.getElementById('setVal').value = d.setVal || '1,451.98';
+    document.getElementById('marketVal').value = d.marketVal || '41,483.79';
+    document.getElementById('s9').value = d.s9 || '--';
+    document.getElementById('s11').value = d.s11 || '--';
+    document.getElementById('s13').value = d.s13 || '--';
+    document.getElementById('s15').value = d.s15 || '--';
+    document.getElementById('s17').value = d.s17 || '--';
+    document.getElementById('s19').value = d.s19 || '--';
+  }
+
+  async function loadCurrent() {
+    updateStatusPill();
+    try {
+      const cached = localStorage.getItem(CACHE_KEY);
+      if (cached) fillForm(JSON.parse(cached));
+
+      const s = getSettings();
+      if (!s.dbUrl || s.dbUrl.includes('YOUR-PROJECT-ID')) return;
+      const res = await fetch(s.dbUrl + '/chain2d.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const d = await res.json();
+      if (d) {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(d));
+        fillForm(d);
+      }
+    } catch (e) {}
+  }
+
+  async function saveData(withRoll) {
+    const s = getSettings();
+    const targetNum = (document.getElementById('main2d').value.trim() || '00').padStart(2, '0').slice(-2);
+    const now = Date.now();
+
+    const data = {
+      main2d: targetNum,
+      setVal: document.getElementById('setVal').value.trim() || '1,451.98',
+      marketVal: document.getElementById('marketVal').value.trim() || '41,483.79',
+      s9: document.getElementById('s9').value.trim() || '--',
+      s11: document.getElementById('s11').value.trim() || '--',
+      s13: document.getElementById('s13').value.trim() || '--',
+      s15: document.getElementById('s15').value.trim() || '--',
+      s17: document.getElementById('s17').value.trim() || '--',
+      s19: document.getElementById('s19').value.trim() || '--',
+      dateLabel: s.dateLabel,
+      updated: new Date().toLocaleString(),
+      rollStart: withRoll ? now : 0,
+      rollDuration: withRoll ? 60000 : 0,
+      rollTarget: targetNum,
+      rollSetVal: s.rollSetVal || '',
+      rollMarketVal: s.rollMarketVal || ''
+    };
+
+    localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+
+    if (!s.dbUrl || s.dbUrl.includes('YOUR-PROJECT-ID')) {
+      showMsg('Saved locally (Open Settings to add DB Link)', '#ffd54f');
+      return;
+    }
+
+    showMsg(withRoll ? 'Starting 1-minute roll...' : 'Syncing to DB...', '#ffd54f');
+
+    try {
+      const res = await fetch(s.dbUrl + '/chain2d.json', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      showMsg(withRoll ? '1-Minute Roll Active!' : 'Updated successfully!', '#10c98f');
+    } catch (e) {
+      showMsg('DB Error: Check Settings URL / Rules', '#ff5252');
+    }
+  }
+
+  function triggerRoll() {
+    saveData(true);
+  }
+
+  loadCurrent();
+</script>
+</body>
+</html>
