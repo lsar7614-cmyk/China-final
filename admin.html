@@ -587,20 +587,16 @@
     });
   }
 
-  // Thailand 2D exact rule:
-  // Last decimal digit of SET  === 1st digit of 2D
-  // Last decimal digit of Value === 2nd digit of 2D
   function alignSetValueTo2D(twoD, rawSetStr, rawValStr) {
     const clean = normalize2D(twoD);
     const d1 = clean[0];
     const d2 = clean[1];
-
     const baseSetStr = formatNum(parseNum(rawSetStr, 1451.20));
     const baseValStr = formatNum(parseNum(rawValStr, 41483.20));
-
-    const newSetStr = baseSetStr.slice(0, -1) + d1;
-    const newValStr = baseValStr.slice(0, -1) + d2;
-    return { setStr: newSetStr, valStr: newValStr };
+    return {
+      setStr: baseSetStr.slice(0, -1) + d1,
+      valStr: baseValStr.slice(0, -1) + d2
+    };
   }
 
   function onMain2DInput() {
@@ -736,7 +732,7 @@
       const val = document.getElementById(id).value.trim();
       if (val === '' || val === '--') return id;
     }
-    return null;
+    return 's19';
   }
 
   function highlightSlot(slotId) {
@@ -837,7 +833,7 @@
       return;
     }
 
-    showMsg(rollFinished ? ('Stopped & saved ' + targetNum + ' (15m hold)!') : (withRoll ? 'Starting 1-minute roll...' : 'Syncing to DB...'), '#ffd54f');
+    showMsg(rollFinished ? ('Auto-placed ' + targetNum + ' into ' + (activeSlotId || 'slot') + '!') : (withRoll ? 'Starting 1-minute roll...' : 'Syncing to DB...'), '#ffd54f');
 
     try {
       const res = await fetch(s.dbUrl + '/china2d.json', {
@@ -848,7 +844,7 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       await syncCurrentToHistory(data);
       if (withRoll) {
-        showMsg('1-Min Roll Active! SET fixed, Value rolling...', '#10c98f');
+        showMsg('1-Min Roll Active! Will auto-place to slot...', '#10c98f');
       } else if (!rollFinished) {
         showMsg('Updated successfully!', '#10c98f');
       }
