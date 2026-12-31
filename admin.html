@@ -412,11 +412,8 @@
       <circle cx="322" cy="172" r="36" fill="#ffd54f" opacity="0.38"/>
       <path d="M0 440 Q95 360 190 420 T380 350 L430 385 L430 860 L0 860 Z" fill="url(#mtnFarAdmin)" opacity="0.85"/>
       <path d="M0 540 Q115 445 235 510 T430 430 L430 860 L0 860 Z" fill="url(#mtnNearAdmin)"/>
-      <!-- Winding Great Wall along ridge -->
       <path d="M-15 735 Q55 685 118 640 T248 545 T388 430 L445 385 L445 422 Q388 468 265 568 T130 672 Q65 722 -15 778 Z" fill="#3a2507" stroke="#ffd54f" stroke-width="2.2"/>
-      <!-- Wall battlements / merlons -->
       <path d="M8 730 L15 725 L20 732 L34 721 L41 728 L55 717 L62 724 L78 712 L85 719 L103 705 L110 712 L130 697 L137 704 L160 686 L167 693 L192 673 L199 680 L226 658 L233 665 L262 641 L269 648 L300 622 L307 629 L340 601 L347 608 L382 578 L389 585 L424 554" fill="none" stroke="#ffe082" stroke-width="2.4" opacity="0.88"/>
-      <!-- Great Wall Watchtowers -->
       <g fill="#261704" stroke="#ffd54f" stroke-width="1.8">
         <rect x="108" y="612" width="38" height="44" rx="2"/>
         <path d="M101 612 L127 586 L153 612 Z" fill="#6b2809"/>
@@ -452,7 +449,7 @@
     </div>
 
     <div class="main-number-wrap">
-      <input type="text" class="main-input" id="main2d" maxlength="2" value="00" oninput="onMain2DInput()">
+      <input type="text" class="main-input" id="main2d" maxlength="2" value="00">
     </div>
 
     <div class="status-pill-wrap">
@@ -462,11 +459,11 @@
     <div class="grid-2">
       <div class="info-card">
         <div class="info-label">SET</div>
-        <input type="text" class="card-input" id="setVal" value="1,451.00">
+        <input type="text" class="card-input" id="setVal" value="1,451.98">
       </div>
       <div class="info-card value-card">
         <div class="info-label">Value</div>
-        <input type="text" class="card-input" id="marketVal" value="41,483.00">
+        <input type="text" class="card-input" id="marketVal" value="41,483.79">
       </div>
     </div>
 
@@ -534,12 +531,12 @@
         </select>
       </div>
       <div class="field">
-        <label>Roll Target SET (Optional - Auto-matched if blank)</label>
-        <input type="text" id="rollSetInput" placeholder="Auto matched with 2D">
+        <label>Final Stop SET (Optional - defaults to SET box)</label>
+        <input type="text" id="rollSetInput" placeholder="e.g. 1,452.40">
       </div>
       <div class="field">
-        <label>Roll Target Value (Optional - Auto-matched if blank)</label>
-        <input type="text" id="rollValInput" placeholder="Auto matched with 2D">
+        <label>Final Stop Value (Optional - defaults to Value box)</label>
+        <input type="text" id="rollValInput" placeholder="e.g. 41,520.10">
       </div>
       <div class="modal-actions-2">
         <button class="btn btn-outline" onclick="closeSettings()">Close</button>
@@ -586,55 +583,6 @@
     const digitsOnly = String(val || '').replace(/\D/g, '');
     if (!digitsOnly) return '00';
     return digitsOnly.padStart(2, '0').slice(-2);
-  }
-
-  function parseNum(str, fallback) {
-    const n = parseFloat(String(str || '').replace(/,/g, ''));
-    return Number.isFinite(n) ? n : fallback;
-  }
-
-  function formatNum(num) {
-    return num.toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
-  }
-
-  // Align SET and Value cleanly with whatever 2D number admin enters
-  function alignMarketWith2D(twoDStr, rawSetStr, rawValStr) {
-    const clean2D = normalize2D(twoDStr);
-    const d1 = parseInt(clean2D[0], 10);
-    const d2 = parseInt(clean2D[1], 10);
-    const num2D = parseInt(clean2D, 10);
-
-    const baseSet = parseNum(rawSetStr, 1451.00);
-    const baseVal = parseNum(rawValStr, 41483.00);
-
-    const setIntegerPart = 1450 + (num2D % 10);
-    const setDecimalPart = (d1 * 10 + d2) / 100;
-    const alignedSet = Math.round((setIntegerPart + setDecimalPart) * 100) / 100;
-
-    const valIntegerPart = 41480 + ((num2D * 3) % 10);
-    const valDecimalPart = (d2 * 10 + d1) / 100;
-    const alignedVal = Math.round((valIntegerPart + valDecimalPart) * 100) / 100;
-
-    return {
-      setNum: Number.isFinite(alignedSet) ? alignedSet : baseSet,
-      valNum: Number.isFinite(alignedVal) ? alignedVal : baseVal,
-      setStr: formatNum(Number.isFinite(alignedSet) ? alignedSet : baseSet),
-      valStr: formatNum(Number.isFinite(alignedVal) ? alignedVal : baseVal)
-    };
-  }
-
-  function onMain2DInput() {
-    const el = document.getElementById('main2d');
-    const clean = String(el.value || '').replace(/\D/g, '').slice(0, 2);
-    el.value = clean;
-    if (clean.length === 2) {
-      const pair = alignMarketWith2D(clean, document.getElementById('setVal').value, document.getElementById('marketVal').value);
-      document.getElementById('setVal').value = pair.setStr;
-      document.getElementById('marketVal').value = pair.valStr;
-    }
   }
 
   function getSettings() {
@@ -700,9 +648,6 @@
     highlightSlot(null);
 
     document.getElementById('main2d').value = '00';
-    const pair = alignMarketWith2D('00', '1,450.00', '41,480.00');
-    document.getElementById('setVal').value = pair.setStr;
-    document.getElementById('marketVal').value = pair.valStr;
     SLOT_IDS.forEach(id => {
       document.getElementById(id).value = '--';
     });
@@ -710,8 +655,8 @@
     const s = getSettings();
     const clearedData = {
       main2d: '00',
-      setVal: pair.setStr,
-      marketVal: pair.valStr,
+      setVal: document.getElementById('setVal').value.trim() || '1,451.98',
+      marketVal: document.getElementById('marketVal').value.trim() || '41,483.79',
       s9: '--',
       s11: '--',
       s13: '--',
@@ -779,9 +724,9 @@
 
   function fillForm(d) {
     if (!d) return;
-    document.getElementById('main2d').value = normalize2D(d.main2d || '00');
-    document.getElementById('setVal').value = d.setVal || '1,451.00';
-    document.getElementById('marketVal').value = d.marketVal || '41,483.00';
+    document.getElementById('main2d').value = normalize2D(d.main2d || d.rollTarget || '00');
+    document.getElementById('setVal').value = d.setVal || '1,451.98';
+    document.getElementById('marketVal').value = d.marketVal || '41,483.79';
     SLOT_IDS.forEach(id => {
       document.getElementById(id).value = d[id] || '--';
     });
@@ -828,28 +773,22 @@
     } catch (e) {}
   }
 
-  async function saveData(withRoll, rollFinishedSlot = null) {
+  async function saveData(withRoll, activeSlotId = '', rollFinished = false) {
     const s = getSettings();
     const targetNum = normalize2D(document.getElementById('main2d').value);
     document.getElementById('main2d').value = targetNum;
     const now = Date.now();
 
-    const aligned = alignMarketWith2D(
-      targetNum,
-      document.getElementById('setVal').value,
-      document.getElementById('marketVal').value
-    );
+    const setInputVal = document.getElementById('setVal').value.trim() || '1,451.98';
+    const marketInputVal = document.getElementById('marketVal').value.trim() || '41,483.79';
 
-    const finalSetVal = s.rollSetVal ? s.rollSetVal.trim() : aligned.setStr;
-    const finalMarketVal = s.rollMarketVal ? s.rollMarketVal.trim() : aligned.valStr;
-
-    document.getElementById('setVal').value = finalSetVal;
-    document.getElementById('marketVal').value = finalMarketVal;
+    const finalSetVal = s.rollSetVal ? s.rollSetVal.trim() : setInputVal;
+    const finalMarketVal = s.rollMarketVal ? s.rollMarketVal.trim() : marketInputVal;
 
     const data = {
       main2d: targetNum,
-      setVal: finalSetVal,
-      marketVal: finalMarketVal,
+      setVal: setInputVal,
+      marketVal: marketInputVal,
       s9: document.getElementById('s9').value.trim() || '--',
       s11: document.getElementById('s11').value.trim() || '--',
       s13: document.getElementById('s13').value.trim() || '--',
@@ -861,7 +800,7 @@
       rollStart: withRoll ? now : 0,
       rollDuration: withRoll ? 60000 : 0,
       rollTarget: targetNum,
-      rollTargetSlot: withRoll ? (getTargetSlotId() || '') : '',
+      rollTargetSlot: activeSlotId || '',
       rollSetVal: finalSetVal,
       rollMarketVal: finalMarketVal
     };
@@ -873,7 +812,7 @@
       return;
     }
 
-    showMsg(rollFinishedSlot ? ('Auto-saved ' + targetNum + ' to slot!') : (withRoll ? 'Starting 1-minute roll...' : 'Syncing to DB...'), '#ffd54f');
+    showMsg(rollFinished ? ('Auto-filled ' + targetNum + ' to slot!') : (withRoll ? 'Starting 1-minute roll...' : 'Syncing to DB...'), '#ffd54f');
 
     try {
       const res = await fetch(s.dbUrl + '/china2d.json', {
@@ -884,8 +823,8 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       await syncCurrentToHistory(data);
       if (withRoll) {
-        showMsg('1-Min Roll Active! Will auto-fill slot...', '#10c98f');
-      } else if (!rollFinishedSlot) {
+        showMsg('1-Min Roll Active! First digit fixed, second rolling...', '#10c98f');
+      } else if (!rollFinished) {
         showMsg('Updated successfully!', '#10c98f');
       }
     } catch (e) {
@@ -896,19 +835,19 @@
   function triggerRoll() {
     if (rollTimer) clearTimeout(rollTimer);
 
-    const targetSlotId = getTargetSlotId();
+    const targetSlotId = getTargetSlotId() || '';
     const targetNum = normalize2D(document.getElementById('main2d').value);
     document.getElementById('main2d').value = targetNum;
 
     if (targetSlotId) highlightSlot(targetSlotId);
-    saveData(true);
+    saveData(true, targetSlotId, false);
 
     rollTimer = setTimeout(() => {
-      if (targetSlotId) {
+      if (targetSlotId && document.getElementById(targetSlotId)) {
         document.getElementById(targetSlotId).value = targetNum;
-        highlightSlot(null);
       }
-      saveData(false, targetSlotId);
+      highlightSlot(null);
+      saveData(false, targetSlotId, true);
       rollTimer = null;
     }, 60000);
   }
