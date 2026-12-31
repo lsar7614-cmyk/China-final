@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Chain 2D Admin</title>
+<title>China 2D Admin</title>
 <style>
   * {
     box-sizing: border-box;
@@ -27,7 +27,7 @@
     position: fixed;
     inset: 0;
     z-index: 0;
-    background: radial-gradient(circle at 50% 25%, #3d2a00 0%, #1a1200 45%, #070500 100%);
+    background: radial-gradient(circle at 50% 22%, #4a3100 0%, #1d1300 48%, #070500 100%);
     overflow: hidden;
   }
 
@@ -38,14 +38,14 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    opacity: 0.48;
+    opacity: 0.62;
   }
 
   .city-glow {
     position: fixed;
     inset: 0;
     z-index: 1;
-    background: linear-gradient(180deg, rgba(18,13,0,0.62) 0%, rgba(18,13,0,0.48) 55%, rgba(8,6,0,0.85) 100%);
+    background: linear-gradient(180deg, rgba(18,13,0,0.58) 0%, rgba(18,13,0,0.42) 52%, rgba(8,6,0,0.88) 100%);
     pointer-events: none;
   }
 
@@ -92,11 +92,16 @@
     color: #ffd54f;
   }
 
+  .header-actions {
+    display: flex;
+    gap: 8px;
+  }
+
   .settings-btn {
     border: 1px solid rgba(255, 213, 79, 0.55);
     background: rgba(255, 213, 79, 0.08);
     color: #ffd54f;
-    padding: 7px 12px;
+    padding: 7px 11px;
     border-radius: 10px;
     font-size: 13px;
     font-weight: 700;
@@ -234,9 +239,9 @@
   }
 
   .btn {
-    padding: 13px 10px;
+    padding: 12px 10px;
     border-radius: 14px;
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 800;
     cursor: pointer;
     border: none;
@@ -250,6 +255,11 @@
 
   .btn-roll {
     background: linear-gradient(180deg, #ff6e40 0%, #d84315 100%);
+    color: #ffffff;
+  }
+
+  .btn-danger {
+    background: linear-gradient(180deg, #ef5350 0%, #b71c1c 100%);
     color: #ffffff;
   }
 
@@ -268,34 +278,33 @@
     position: fixed;
     inset: 0;
     z-index: 20;
-    background: rgba(0, 0, 0, 0.78);
+    background: rgba(0, 0, 0, 0.82);
     align-items: center;
     justify-content: center;
-    padding: 18px;
+    padding: 16px;
+    overflow-y: auto;
   }
 
-  .modal-backdrop.open {
-    display: flex;
-  }
+  .modal-backdrop.open { display: flex; }
 
   .modal {
     width: 100%;
-    max-width: 390px;
+    max-width: 400px;
+    max-height: 88vh;
+    overflow-y: auto;
     background: #1a1304;
     border: 1.5px solid #ffd54f;
     border-radius: 20px;
-    padding: 20px;
+    padding: 18px;
   }
 
   .modal h2 {
     font-size: 18px;
     color: #ffd54f;
-    margin-bottom: 14px;
-  }
-
-  .field {
     margin-bottom: 12px;
   }
+
+  .field { margin-bottom: 11px; }
 
   .field label {
     display: block;
@@ -307,7 +316,7 @@
 
   .field input, .field select {
     width: 100%;
-    padding: 10px 12px;
+    padding: 9px 11px;
     border-radius: 10px;
     border: 1px solid #8a6d23;
     background: #0d0900;
@@ -317,10 +326,27 @@
     outline: none;
   }
 
+  .slots-edit-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .slots-edit-grid .field { margin-bottom: 0; }
+  .slots-edit-grid input { text-align: center; font-size: 18px; font-weight: 800; }
+
   .modal-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .modal-actions-2 {
     display: flex;
     gap: 10px;
-    margin-top: 16px;
+    margin-top: 14px;
   }
 
   .btn-outline {
@@ -328,38 +354,68 @@
     border: 1.5px solid #d4a63a;
     color: #ffd54f;
   }
+
+  .history-items {
+    margin-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .history-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 213, 79, 0.25);
+    border-radius: 12px;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .history-row-date { font-size: 13.5px; font-weight: 800; color: #ffd54f; }
+  .history-row-nums { font-size: 12px; color: #f8f0d8; }
+  .btn-mini {
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    border: 1px solid #ffd54f;
+    background: rgba(255, 213, 79, 0.12);
+    color: #ffd54f;
+    cursor: pointer;
+  }
 </style>
 </head>
 <body>
 
   <div class="city-bg">
     <svg viewBox="0 0 430 860" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
-      <g fill="#120c02">
-        <rect x="0" y="340" width="48" height="520"/>
-        <rect x="44" y="290" width="52" height="570"/>
-        <rect x="102" y="380" width="40" height="480"/>
-        <rect x="148" y="250" width="58" height="610"/>
-        <rect x="215" y="310" width="48" height="550"/>
-        <rect x="270" y="220" width="60" height="640"/>
-        <rect x="338" y="300" width="46" height="560"/>
-        <rect x="380" y="350" width="55" height="510"/>
+      <defs>
+        <linearGradient id="skyGoldAdmin" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#3b2600" stop-opacity="0.1"/>
+          <stop offset="65%" stop-color="#9c6b08" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="#f5c438" stop-opacity="0.45"/>
+        </linearGradient>
+      </defs>
+      <rect width="430" height="860" fill="url(#skyGoldAdmin)"/>
+      <circle cx="315" cy="185" r="54" fill="#ffd54f" opacity="0.22"/>
+      <path d="M0 530 L85 430 L165 495 L250 385 L345 470 L430 405 L430 860 L0 860 Z" fill="#1b1102"/>
+      <path d="M0 610 L110 500 L205 565 L315 455 L430 555 L430 860 L0 860 Z" fill="#120b01"/>
+      <path d="M-10 740 Q70 675 135 645 T275 560 T440 465 L440 505 Q315 585 215 645 T45 765 L-10 795 Z" fill="#2b1c04" stroke="#d49b24" stroke-width="2"/>
+      <path d="M18 756 L26 750 L32 758 L46 746 L52 754 L66 741 L72 749 L92 733 L98 741 L118 724 L124 732 L148 712 L154 720 L182 697 L188 705 L220 678 L226 686 L262 655 L268 663 L308 628 L314 636 L358 596 L364 604 L412 560" fill="none" stroke="#ffd54f" stroke-width="2.2" opacity="0.78"/>
+      <g fill="#231603" stroke="#e0aa2b" stroke-width="1.8">
+        <rect x="116" y="618" width="34" height="44" rx="2"/>
+        <path d="M110 618 L133 596 L156 618 Z" fill="#5e2408"/>
+        <rect x="256" y="534" width="38" height="48" rx="2"/>
+        <path d="M249 534 L275 508 L301 534 Z" fill="#5e2408"/>
+        <rect x="372" y="454" width="32" height="42" rx="2"/>
+        <path d="M366 454 L388 434 L410 454 Z" fill="#5e2408"/>
       </g>
-      <g stroke="#d49b24" fill="none" opacity="0.72">
-        <line x1="125" y1="100" x2="125" y2="520" stroke-width="3"/>
-        <line x1="112" y1="520" x2="125" y2="390" stroke-width="2.5"/>
-        <line x1="138" y1="520" x2="125" y2="390" stroke-width="2.5"/>
-        <circle cx="125" cy="185" r="14" fill="#b8292f" stroke="#ffd54f" stroke-width="2"/>
-        <circle cx="125" cy="310" r="22" fill="#d48806" stroke="#ffe58f" stroke-width="2"/>
-        <circle cx="125" cy="405" r="12" fill="#b8292f" stroke="#ffd54f" stroke-width="2"/>
-      </g>
-      <g fill="#ffd54f">
-        <rect x="15" y="370" width="6" height="4"/>
-        <rect x="55" y="320" width="8" height="5"/>
-        <rect x="160" y="280" width="9" height="5"/>
-        <rect x="282" y="250" width="10" height="5"/>
-        <rect x="348" y="330" width="7" height="4"/>
-      </g>
-      <rect x="0" y="790" width="430" height="70" fill="#1a0f00" opacity="0.9"/>
+      <circle cx="133" cy="632" r="4" fill="#ffe082"/>
+      <circle cx="275" cy="548" r="4.5" fill="#ffe082"/>
+      <circle cx="388" cy="468" r="3.5" fill="#ffe082"/>
+      <path d="M0 770 Q140 735 280 775 T430 755 L430 860 L0 860 Z" fill="#0b0701"/>
     </svg>
   </div>
   <div class="city-glow"></div>
@@ -368,9 +424,12 @@
     <div class="header">
       <div class="brand">
         <div class="badge-2d">ADMIN</div>
-        <div class="brand-title">Chain 2D</div>
+        <div class="brand-title">China 2D</div>
       </div>
-      <button class="settings-btn" onclick="openSettings()">⚙ Settings</button>
+      <div class="header-actions">
+        <button class="settings-btn" onclick="openHistoryManager()">📅 History</button>
+        <button class="settings-btn" onclick="openSettings()">⚙</button>
+      </div>
     </div>
 
     <div class="main-number-wrap">
@@ -463,19 +522,45 @@
         <label>Roll Target Value (Optional)</label>
         <input type="text" id="rollValInput" placeholder="e.g. 41,520.10">
       </div>
-      <div class="modal-actions">
+      <div class="modal-actions-2">
         <button class="btn btn-outline" onclick="closeSettings()">Close</button>
         <button class="btn btn-save" onclick="saveSettings()">Save Settings</button>
       </div>
     </div>
   </div>
 
+  <div class="modal-backdrop" id="historyModal">
+    <div class="modal">
+      <h2>Edit History</h2>
+      <div class="field">
+        <label>Date (YYYY-MM-DD)</label>
+        <input type="date" id="histDateInput">
+      </div>
+      <div class="slots-edit-grid">
+        <div class="field"><label>9:00AM</label><input type="text" id="h_s9" maxlength="2" value="--"></div>
+        <div class="field"><label>11:00AM</label><input type="text" id="h_s11" maxlength="2" value="--"></div>
+        <div class="field"><label>1:00PM</label><input type="text" id="h_s13" maxlength="2" value="--"></div>
+        <div class="field"><label>3:00PM</label><input type="text" id="h_s15" maxlength="2" value="--"></div>
+        <div class="field"><label>5:00PM</label><input type="text" id="h_s17" maxlength="2" value="--"></div>
+        <div class="field"><label>7:00PM</label><input type="text" id="h_s19" maxlength="2" value="--"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" onclick="closeHistoryManager()">Close</button>
+        <button class="btn btn-danger" onclick="deleteHistoryEntry()">Delete</button>
+        <button class="btn btn-save" onclick="saveHistoryEntry()">Save</button>
+      </div>
+      <div class="history-items" id="historyItems"></div>
+    </div>
+  </div>
+
 <script>
   const DEFAULT_DB_URL = 'https://chain2d-live-default-rtdb.asia-southeast1.firebasedatabase.app';
-  const SETTINGS_KEY = 'chain_2d_admin_settings';
-  const CACHE_KEY = 'chain_2d_cache';
+  const SETTINGS_KEY = 'china_2d_admin_settings';
+  const CACHE_KEY = 'china_2d_cache';
+  const HISTORY_CACHE_KEY = 'china_2d_history_cache';
   const SLOT_IDS = ['s9', 's11', 's13', 's15', 's17', 's19'];
   let rollTimer = null;
+  let historyMap = {};
 
   function getSettings() {
     try {
@@ -543,14 +628,10 @@
 
   function getTargetSlotId() {
     const s = getSettings();
-    if (s.targetSlot && s.targetSlot !== 'auto') {
-      return s.targetSlot;
-    }
+    if (s.targetSlot && s.targetSlot !== 'auto') return s.targetSlot;
     for (const id of SLOT_IDS) {
       const val = document.getElementById(id).value.trim();
-      if (val === '' || val === '--') {
-        return id;
-      }
+      if (val === '' || val === '--') return id;
     }
     return null;
   }
@@ -567,12 +648,9 @@
     document.getElementById('main2d').value = d.main2d || '00';
     document.getElementById('setVal').value = d.setVal || '1,451.98';
     document.getElementById('marketVal').value = d.marketVal || '41,483.79';
-    document.getElementById('s9').value = d.s9 || '--';
-    document.getElementById('s11').value = d.s11 || '--';
-    document.getElementById('s13').value = d.s13 || '--';
-    document.getElementById('s15').value = d.s15 || '--';
-    document.getElementById('s17').value = d.s17 || '--';
-    document.getElementById('s19').value = d.s19 || '--';
+    SLOT_IDS.forEach(id => {
+      document.getElementById(id).value = d[id] || '--';
+    });
   }
 
   async function loadCurrent() {
@@ -583,7 +661,7 @@
 
       const s = getSettings();
       if (!s.dbUrl || s.dbUrl.includes('YOUR-PROJECT-ID')) return;
-      const res = await fetch(s.dbUrl + '/chain2d.json?t=' + Date.now(), { cache: 'no-store' });
+      const res = await fetch(s.dbUrl + '/china2d.json?t=' + Date.now(), { cache: 'no-store' });
       if (!res.ok) return;
       const d = await res.json();
       if (d) {
@@ -593,15 +671,49 @@
     } catch (e) {}
   }
 
+  async function syncCurrentToHistory(data) {
+    const s = getSettings();
+    if (!s.dbUrl || !data.dateLabel) return;
+    const entry = {
+      date: data.dateLabel,
+      s9: data.s9,
+      s11: data.s11,
+      s13: data.s13,
+      s15: data.s15,
+      s17: data.s17,
+      s19: data.s19
+    };
+    historyMap[data.dateLabel] = entry;
+    localStorage.setItem(HISTORY_CACHE_KEY, JSON.stringify(historyMap));
+    try {
+      await fetch(s.dbUrl + '/china2dHistory/' + encodeURIComponent(data.dateLabel) + '.json', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(entry)
+      });
+    } catch (e) {}
+  }
+
   async function saveData(withRoll, rollFinishedSlot = null) {
     const s = getSettings();
     const targetNum = (document.getElementById('main2d').value.trim() || '00').padStart(2, '0').slice(-2);
     const now = Date.now();
 
+    const setInputVal = document.getElementById('setVal').value.trim() || '1,451.98';
+    const marketInputVal = document.getElementById('marketVal').value.trim() || '41,483.79';
+
+    const finalSetVal = rollFinishedSlot && s.rollSetVal ? s.rollSetVal : setInputVal;
+    const finalMarketVal = rollFinishedSlot && s.rollMarketVal ? s.rollMarketVal : marketInputVal;
+
+    if (rollFinishedSlot) {
+      document.getElementById('setVal').value = finalSetVal;
+      document.getElementById('marketVal').value = finalMarketVal;
+    }
+
     const data = {
       main2d: targetNum,
-      setVal: document.getElementById('setVal').value.trim() || '1,451.98',
-      marketVal: document.getElementById('marketVal').value.trim() || '41,483.79',
+      setVal: finalSetVal,
+      marketVal: finalMarketVal,
       s9: document.getElementById('s9').value.trim() || '--',
       s11: document.getElementById('s11').value.trim() || '--',
       s13: document.getElementById('s13').value.trim() || '--',
@@ -625,19 +737,16 @@
       return;
     }
 
-    if (rollFinishedSlot) {
-      showMsg('Auto-saved ' + targetNum + ' to slot!', '#10c98f');
-    } else {
-      showMsg(withRoll ? 'Starting 1-minute roll...' : 'Syncing to DB...', '#ffd54f');
-    }
+    showMsg(rollFinishedSlot ? ('Auto-saved ' + targetNum + ' to slot!') : (withRoll ? 'Starting 1-minute roll...' : 'Syncing to DB...'), '#ffd54f');
 
     try {
-      const res = await fetch(s.dbUrl + '/chain2d.json', {
+      const res = await fetch(s.dbUrl + '/china2d.json', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
+      await syncCurrentToHistory(data);
       if (withRoll) {
         showMsg('1-Min Roll Active! Will auto-fill slot...', '#10c98f');
       } else if (!rollFinishedSlot) {
@@ -654,13 +763,9 @@
     const targetSlotId = getTargetSlotId();
     const targetNum = (document.getElementById('main2d').value.trim() || '00').padStart(2, '0').slice(-2);
 
-    if (targetSlotId) {
-      highlightSlot(targetSlotId);
-    }
-
+    if (targetSlotId) highlightSlot(targetSlotId);
     saveData(true);
 
-    // ၁ မိနစ် (60000 ms) ပြည့်တာနဲ့ အောက်က သက်ဆိုင်ရာ slot အကွက်မှာ ဂဏန်းကို အလိုအလျောက် တန်းထည့်ပြီး DB ထဲ save လုပ်မယ်
     rollTimer = setTimeout(() => {
       if (targetSlotId) {
         document.getElementById(targetSlotId).value = targetNum;
@@ -671,7 +776,128 @@
     }, 60000);
   }
 
+  async function loadHistoryList() {
+    const s = getSettings();
+    try {
+      const cached = localStorage.getItem(HISTORY_CACHE_KEY);
+      if (cached) historyMap = JSON.parse(cached) || {};
+
+      if (s.dbUrl && !s.dbUrl.includes('YOUR-PROJECT-ID')) {
+        const res = await fetch(s.dbUrl + '/china2dHistory.json?t=' + Date.now(), { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          historyMap = (data && typeof data === 'object') ? data : {};
+          localStorage.setItem(HISTORY_CACHE_KEY, JSON.stringify(historyMap));
+        }
+      }
+    } catch (e) {}
+    renderHistoryManagerList();
+  }
+
+  function renderHistoryManagerList() {
+    const container = document.getElementById('historyItems');
+    const entries = Object.entries(historyMap)
+      .map(([k, v]) => ({ date: (v && v.date) || k, ...(v || {}) }))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+    if (!entries.length) {
+      container.innerHTML = '<div style="text-align:center;color:#f0dfaa;font-size:13px;padding:10px;">No history saved yet.</div>';
+      return;
+    }
+
+    container.innerHTML = entries.map(item => `
+      <div class="history-row">
+        <div>
+          <div class="history-row-date">${item.date}</div>
+          <div class="history-row-nums">${SLOT_IDS.map(id => item[id] || '--').join(' • ')}</div>
+        </div>
+        <button class="btn-mini" onclick="pickHistoryDate('${item.date}')">Edit</button>
+      </div>
+    `).join('');
+  }
+
+  function pickHistoryDate(dateStr) {
+    const item = historyMap[dateStr] || {};
+    document.getElementById('histDateInput').value = dateStr;
+    SLOT_IDS.forEach(id => {
+      document.getElementById('h_' + id).value = item[id] || '--';
+    });
+  }
+
+  function openHistoryManager() {
+    const s = getSettings();
+    const curDate = s.dateLabel || new Date().toISOString().slice(0, 10);
+    document.getElementById('histDateInput').value = curDate;
+    SLOT_IDS.forEach(id => {
+      document.getElementById('h_' + id).value = document.getElementById(id).value || '--';
+    });
+    document.getElementById('historyModal').classList.add('open');
+    loadHistoryList();
+  }
+
+  function closeHistoryManager() {
+    document.getElementById('historyModal').classList.remove('open');
+  }
+
+  async function saveHistoryEntry() {
+    const dateStr = document.getElementById('histDateInput').value.trim();
+    if (!dateStr) return;
+
+    const entry = { date: dateStr };
+    SLOT_IDS.forEach(id => {
+      entry[id] = document.getElementById('h_' + id).value.trim() || '--';
+    });
+
+    historyMap[dateStr] = entry;
+    localStorage.setItem(HISTORY_CACHE_KEY, JSON.stringify(historyMap));
+    renderHistoryManagerList();
+
+    const s = getSettings();
+    if (!s.dbUrl || s.dbUrl.includes('YOUR-PROJECT-ID')) {
+      showMsg('History saved locally', '#ffd54f');
+      return;
+    }
+
+    try {
+      const res = await fetch(s.dbUrl + '/china2dHistory/' + encodeURIComponent(dateStr) + '.json', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(entry)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      showMsg('History saved for ' + dateStr, '#10c98f');
+    } catch (e) {
+      showMsg('History DB Error', '#ff5252');
+    }
+  }
+
+  async function deleteHistoryEntry() {
+    const dateStr = document.getElementById('histDateInput').value.trim();
+    if (!dateStr) return;
+
+    delete historyMap[dateStr];
+    localStorage.setItem(HISTORY_CACHE_KEY, JSON.stringify(historyMap));
+    renderHistoryManagerList();
+
+    const s = getSettings();
+    if (!s.dbUrl || s.dbUrl.includes('YOUR-PROJECT-ID')) {
+      showMsg('History deleted locally', '#ffd54f');
+      return;
+    }
+
+    try {
+      const res = await fetch(s.dbUrl + '/china2dHistory/' + encodeURIComponent(dateStr) + '.json', {
+        method: 'DELETE'
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      showMsg('Deleted history ' + dateStr, '#10c98f');
+    } catch (e) {
+      showMsg('Delete Error', '#ff5252');
+    }
+  }
+
   loadCurrent();
+  loadHistoryList();
 </script>
 </body>
 </html>
