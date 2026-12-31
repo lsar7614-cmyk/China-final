@@ -429,11 +429,8 @@
       <circle cx="322" cy="172" r="36" fill="#ffd54f" opacity="0.38"/>
       <path d="M0 440 Q95 360 190 420 T380 350 L430 385 L430 860 L0 860 Z" fill="url(#mtnFarUser)" opacity="0.85"/>
       <path d="M0 540 Q115 445 235 510 T430 430 L430 860 L0 860 Z" fill="url(#mtnNearUser)"/>
-      <!-- Winding Great Wall along ridge -->
       <path d="M-15 735 Q55 685 118 640 T248 545 T388 430 L445 385 L445 422 Q388 468 265 568 T130 672 Q65 722 -15 778 Z" fill="#3a2507" stroke="#ffd54f" stroke-width="2.2"/>
-      <!-- Wall battlements / merlons -->
       <path d="M8 730 L15 725 L20 732 L34 721 L41 728 L55 717 L62 724 L78 712 L85 719 L103 705 L110 712 L130 697 L137 704 L160 686 L167 693 L192 673 L199 680 L226 658 L233 665 L262 641 L269 648 L300 622 L307 629 L340 601 L347 608 L382 578 L389 585 L424 554" fill="none" stroke="#ffe082" stroke-width="2.4" opacity="0.88"/>
-      <!-- Great Wall Watchtowers -->
       <g fill="#261704" stroke="#ffd54f" stroke-width="1.8">
         <rect x="108" y="612" width="38" height="44" rx="2"/>
         <path d="M101 612 L127 586 L153 612 Z" fill="#6b2809"/>
@@ -482,11 +479,11 @@
     <div class="grid-2">
       <div class="info-card">
         <div class="info-label">SET</div>
-        <div class="info-val" id="setVal">1,451.00</div>
+        <div class="info-val" id="setVal">1,451.98</div>
       </div>
       <div class="info-card value-card">
         <div class="info-label">Value</div>
-        <div class="info-val" id="marketVal">41,483.00</div>
+        <div class="info-val" id="marketVal">41,483.79</div>
       </div>
     </div>
 
@@ -549,8 +546,6 @@
   const HISTORY_ENDPOINT = DB_URL + '/china2dHistory.json';
   const CACHE_KEY = 'china_2d_cache';
   const HISTORY_CACHE_KEY = 'china_2d_history_cache';
-  const HOLD_LOCK_KEY = 'china_2d_hold_lock';
-  const HOLD_AFTER_ROLL_MS = 15 * 60 * 1000;
 
   const SLOT_META = [
     { id: 's9', label: '9:00 am' },
@@ -561,15 +556,14 @@
     { id: 's19', label: '7:00 pm' }
   ];
 
-  let lastRollState = null;
-  let rollTimer = null;
-  let marketTimer = null;
+  let activeRollKey = null;
+  let rollTickTimer = null;
+  let marketTickTimer = null;
+  let finishedRollKey = null;
   let currentData = null;
   let historyListData = [];
-  let liveSetNum = 1451.00;
-  let liveValNum = 41483.00;
-  let isRollingNow = false;
-  let lockedState = null;
+  let liveSetNum = 1451.98;
+  let liveValNum = 41483.79;
 
   function parseNum(str, fallback) {
     const n = parseFloat(String(str || '').replace(/,/g, ''));
@@ -583,32 +577,9 @@
     });
   }
 
-  function getAdmin2D(d) {
+  function getTarget2D(d) {
     const raw = (d && (d.rollTarget || d.main2d)) || '00';
-    return String(raw).trim().padStart(2, '0').slice(-2);
-  }
-
-  function alignMarketWith2D(twoDStr, rawSetStr, rawValStr) {
-    const clean2D = String(twoDStr || '00').replace(/\D/g, '').padStart(2, '0').slice(-2);
-    const d1 = parseInt(clean2D[0], 10);
-    const d2 = parseInt(clean2D[1], 10);
-    const num2D = parseInt(clean2D, 10);
-
-    const baseSet = parseNum(rawSetStr, 1451.00);
-    const baseVal = parseNum(rawValStr, 41483.00);
-
-    const setIntegerPart = 1450 + (num2D % 10);
-    const setDecimalPart = (d1 * 10 + d2) / 100;
-    const alignedSet = Math.round((setIntegerPart + setDecimalPart) * 100) / 100;
-
-    const valIntegerPart = 41480 + ((num2D * 3) % 10);
-    const valDecimalPart = (d2 * 10 + d1) / 100;
-    const alignedVal = Math.round((valIntegerPart + valDecimalPart) * 100) / 100;
-
-    return {
-      setNum: Number.isFinite(alignedSet) ? alignedSet : baseSet,
-      valNum: Number.isFinite(alignedVal) ? alignedVal : baseVal
-    };
+    return String(raw).replace(/\D/g, '').padStart(2, '0').slice(-2);
   }
 
   function setMarketDisplay(setStr, valStr, dirSet, dirVal) {
@@ -622,13 +593,14 @@
     if (dirVal) valEl.classList.add(dirVal);
   }
 
-  function setMainDigits(numStr, isRolling) {
-    const clean = (numStr || '00').toString().padStart(2, '0').slice(-2);
+  function setMainDigits(numStr, isSecondRolling) {
+    const clean = (numStr || '00').toString().replace(/\D/g, '').padStart(2, '0').slice(-2);
     const d1El = document.getElementById('d1');
     const d2El = document.getElementById('d2');
     d1El.textContent = clean[0];
     d2El.textContent = clean[1];
-    d2El.classList.toggle('rolling', !!isRolling);
+    d1El.classList.remove('rolling');
+    d2El.classList.toggle('rolling', !!isSecondRolling);
   }
 
   function highlightRollingSlot(slotId) {
@@ -638,131 +610,137 @@
     });
   }
 
-  function saveHoldLock(stateKey, setStr, valStr, twoD) {
-    const until = Date.now() + HOLD_AFTER_ROLL_MS;
-    lockedState = { stateKey, until, setStr, valStr, twoD };
-    try {
-      localStorage.setItem(HOLD_LOCK_KEY, JSON.stringify(lockedState));
-    } catch (e) {}
-  }
-
-  function clearHoldLock() {
-    lockedState = null;
-    try {
-      localStorage.removeItem(HOLD_LOCK_KEY);
-    } catch (e) {}
-  }
-
-  function getActiveHoldLock(expectedStateKey) {
-    const now = Date.now();
-    if (lockedState && now < lockedState.until && (!expectedStateKey || lockedState.stateKey === expectedStateKey)) {
-      return lockedState;
+  function stopMarketMotion() {
+    if (marketTickTimer) {
+      clearInterval(marketTickTimer);
+      marketTickTimer = null;
     }
-    try {
-      const raw = JSON.parse(localStorage.getItem(HOLD_LOCK_KEY) || 'null');
-      if (raw && now < Number(raw.until || 0) && (!expectedStateKey || raw.stateKey === expectedStateKey)) {
-        lockedState = raw;
-        return raw;
-      }
-    } catch (e) {}
-    return null;
   }
 
-  function startMarketMotion(d, startMs, durationMs) {
-    if (marketTimer) clearInterval(marketTimer);
-
-    const final2D = getAdmin2D(d);
-    const alignedTarget = alignMarketWith2D(final2D, d.rollSetVal || d.setVal, d.rollMarketVal || d.marketVal);
-    const targetSet = d.rollSetVal ? parseNum(d.rollSetVal, alignedTarget.setNum) : alignedTarget.setNum;
-    const targetVal = d.rollMarketVal ? parseNum(d.rollMarketVal, alignedTarget.valNum) : alignedTarget.valNum;
-
-    const baseSet = parseNum(d.setVal, targetSet);
-    const baseVal = parseNum(d.marketVal, targetVal);
-
-    let simSet = baseSet;
-    let simVal = baseVal;
-
-    marketTimer = setInterval(() => {
-      const elapsed = Date.now() - startMs;
-      const remaining = durationMs - elapsed;
-
-      if (remaining <= 0) {
-        clearInterval(marketTimer);
-        liveSetNum = targetSet;
-        liveValNum = targetVal;
-        setMarketDisplay(formatNum(targetSet), formatNum(targetVal), '', '');
-        return;
-      }
-
-      const progress = Math.min(1, Math.max(0, elapsed / durationMs));
-      const jitterSet = (Math.random() - 0.5) * 2.2 * (1 - progress * 0.8);
-      const jitterVal = (Math.random() - 0.5) * 90 * (1 - progress * 0.8);
-
-      const nextSet = baseSet + (targetSet - baseSet) * progress + jitterSet;
-      const nextVal = baseVal + (targetVal - baseVal) * progress + jitterVal;
-
-      const dirSet = nextSet >= simSet ? 'tick-up' : 'tick-down';
-      const dirVal = nextVal >= simVal ? 'tick-up' : 'tick-down';
-
-      simSet = nextSet;
-      simVal = nextVal;
-      liveSetNum = nextSet;
-      liveValNum = nextVal;
-
-      setMarketDisplay(formatNum(simSet), formatNum(simVal), dirSet, dirVal);
-    }, 850);
+  function stopRollMotion() {
+    if (rollTickTimer) {
+      clearTimeout(rollTickTimer);
+      rollTickTimer = null;
+    }
   }
 
-  function startOneMinuteRoll(d, startMs, durationMs, stateKey) {
-    if (rollTimer) clearTimeout(rollTimer);
-    isRollingNow = true;
-    highlightRollingSlot(d.rollTargetSlot || '');
-    startMarketMotion(d, startMs, durationMs);
+  // Continuously moves SET and Value while active
+  function startContinuousMarketMotion(baseSet, baseVal, finalSet, finalVal, isRollingMode, startMs, durationMs) {
+    stopMarketMotion();
 
-    const final2D = getAdmin2D(d);
-    const alignedTarget = alignMarketWith2D(final2D, d.rollSetVal || d.setVal, d.rollMarketVal || d.marketVal);
-    const finalSetNum = d.rollSetVal ? parseNum(d.rollSetVal, alignedTarget.setNum) : alignedTarget.setNum;
-    const finalValNum = d.rollMarketVal ? parseNum(d.rollMarketVal, alignedTarget.valNum) : alignedTarget.valNum;
+    let curSet = baseSet;
+    let curVal = baseVal;
 
-    const firstDigit = final2D[0];
+    marketTickTimer = setInterval(() => {
+      const now = Date.now();
+      if (isRollingMode && startMs > 0 && durationMs > 0) {
+        const elapsed = now - startMs;
+        const remaining = durationMs - elapsed;
+        if (remaining <= 0) {
+          stopMarketMotion();
+          curSet = finalSet;
+          curVal = finalVal;
+          liveSetNum = finalSet;
+          liveValNum = finalVal;
+          setMarketDisplay(formatNum(finalSet), formatNum(finalVal), '', '');
+          return;
+        }
+        const progress = Math.min(1, Math.max(0, elapsed / durationMs));
+        const ampSet = 2.4 * (1 - progress * 0.72);
+        const ampVal = 110 * (1 - progress * 0.72);
+        const targetNowSet = baseSet + (finalSet - baseSet) * progress + (Math.random() - 0.5) * ampSet;
+        const targetNowVal = baseVal + (finalVal - baseVal) * progress + (Math.random() - 0.5) * ampVal;
+
+        const dirSet = targetNowSet >= curSet ? 'tick-up' : 'tick-down';
+        const dirVal = targetNowVal >= curVal ? 'tick-up' : 'tick-down';
+        curSet = targetNowSet;
+        curVal = targetNowVal;
+        liveSetNum = curSet;
+        liveValNum = curVal;
+        setMarketDisplay(formatNum(curSet), formatNum(curVal), dirSet, dirVal);
+      } else {
+        // Gentle live motion when idle after update
+        const stepSet = (Math.random() - 0.5) * 0.45;
+        const stepVal = (Math.random() - 0.5) * 24;
+        const nextSet = curSet + stepSet;
+        const nextVal = curVal + stepVal;
+        const dirSet = nextSet >= curSet ? 'tick-up' : 'tick-down';
+        const dirVal = nextVal >= curVal ? 'tick-up' : 'tick-down';
+        curSet = nextSet;
+        curVal = nextVal;
+        liveSetNum = curSet;
+        liveValNum = curVal;
+        setMarketDisplay(formatNum(curSet), formatNum(curVal), dirSet, dirVal);
+      }
+    }, 800);
+  }
+
+  function finishOneMinuteRoll(d, rollKey) {
+    stopRollMotion();
+    stopMarketMotion();
+
+    const final2D = getTarget2D(d);
+    const finalSet = d.rollSetVal ? parseNum(d.rollSetVal, parseNum(d.setVal, 1451.98)) : parseNum(d.setVal, 1451.98);
+    const finalVal = d.rollMarketVal ? parseNum(d.rollMarketVal, parseNum(d.marketVal, 41483.79)) : parseNum(d.marketVal, 41483.79);
+
+    liveSetNum = finalSet;
+    liveValNum = finalVal;
+
+    setMainDigits(final2D, false);
+    setMarketDisplay(formatNum(finalSet), formatNum(finalVal), '', '');
+    highlightRollingSlot(null);
+
+    if (d.rollTargetSlot && document.getElementById(d.rollTargetSlot)) {
+      document.getElementById(d.rollTargetSlot).textContent = final2D;
+    }
+
+    activeRollKey = null;
+    finishedRollKey = rollKey;
+  }
+
+  function startOneMinuteRoll(d, startMs, durationMs, rollKey) {
+    stopRollMotion();
+    activeRollKey = rollKey;
+
+    const final2D = getTarget2D(d);
+    const firstDigit = final2D[0]; // Fixed leading digit from admin input
     const targetSecond = parseInt(final2D[1], 10);
 
-    let currentSecond = 0;
+    const baseSet = parseNum(d.setVal, 1451.98);
+    const baseVal = parseNum(d.marketVal, 41483.79);
+    const finalSet = d.rollSetVal ? parseNum(d.rollSetVal, baseSet) : baseSet;
+    const finalVal = d.rollMarketVal ? parseNum(d.rollMarketVal, baseVal) : baseVal;
 
-    function tick() {
+    highlightRollingSlot(d.rollTargetSlot || '');
+    startContinuousMarketMotion(baseSet, baseVal, finalSet, finalVal, true, startMs, durationMs);
+
+    let currentSecond = (targetSecond + 1) % 10;
+
+    function stepSecondDigit() {
       const elapsed = Date.now() - startMs;
       const remaining = durationMs - elapsed;
 
       if (remaining <= 0) {
-        if (marketTimer) clearInterval(marketTimer);
-        liveSetNum = finalSetNum;
-        liveValNum = finalValNum;
-        const setStr = formatNum(finalSetNum);
-        const valStr = formatNum(finalValNum);
-
-        setMarketDisplay(setStr, valStr, '', '');
-        setMainDigits(final2D, false);
-        highlightRollingSlot(null);
-        lastRollState = null;
-        isRollingNow = false;
-
-        if (d.rollTargetSlot && document.getElementById(d.rollTargetSlot)) {
-          document.getElementById(d.rollTargetSlot).textContent = final2D;
-        }
-
-        saveHoldLock(stateKey, setStr, valStr, final2D);
+        finishOneMinuteRoll(d, rollKey);
         return;
       }
 
       const progress = Math.min(1, Math.max(0, elapsed / durationMs));
-      const delay = Math.round(360 + Math.pow(progress, 1.8) * 1900);
+      // Gradually slows down as 1 minute nears completion
+      const stepDelay = Math.round(450 + Math.pow(progress, 1.7) * 2100);
 
-      currentSecond = remaining < 3200 ? targetSecond : (currentSecond + 1) % 10;
+      if (remaining <= 2600) {
+        currentSecond = targetSecond;
+      } else {
+        currentSecond = (currentSecond + 1) % 10;
+      }
+
       setMainDigits(firstDigit + String(currentSecond), true);
-      rollTimer = setTimeout(tick, delay);
+      rollTickTimer = setTimeout(stepSecondDigit, stepDelay);
     }
 
-    tick();
+    setMainDigits(firstDigit + String(currentSecond), true);
+    rollTickTimer = setTimeout(stepSecondDigit, 450);
   }
 
   function renderData(d) {
@@ -770,7 +748,8 @@
     currentData = d;
 
     SLOT_META.forEach(s => {
-      document.getElementById(s.id).textContent = d[s.id] || '--';
+      const slotVal = d[s.id] || '--';
+      document.getElementById(s.id).textContent = slotVal;
     });
 
     document.getElementById('updatedText').textContent = 'Updated = ' + (d.updated || '--');
@@ -778,46 +757,45 @@
     const now = Date.now();
     const rollStart = Number(d.rollStart || 0);
     const rollDuration = Number(d.rollDuration || 60000);
-    const admin2D = getAdmin2D(d);
-    const stateKey = rollStart + '_' + admin2D;
+    const target2D = getTarget2D(d);
+    const rollKey = rollStart + '_' + target2D + '_' + (d.rollTargetSlot || '');
 
+    // 1) Active 1-minute countdown roll
     if (rollStart > 0 && now >= rollStart && now < rollStart + rollDuration) {
-      if (lastRollState !== stateKey) {
-        lastRollState = stateKey;
-        startOneMinuteRoll(d, rollStart, rollDuration, stateKey);
+      if (activeRollKey !== rollKey) {
+        startOneMinuteRoll(d, rollStart, rollDuration, rollKey);
       }
       return;
     }
 
-    const activeLock = getActiveHoldLock(stateKey);
-    if (activeLock && !isRollingNow && activeLock.twoD === admin2D) {
-      setMarketDisplay(activeLock.setStr, activeLock.valStr, '', '');
-      setMainDigits(activeLock.twoD, false);
-      highlightRollingSlot(null);
+    // 2) 1-minute roll just finished -> hold exact stopped 2D, SET, Value, and slot number
+    if (rollStart > 0 && now >= rollStart + rollDuration) {
+      if (d.rollTargetSlot && document.getElementById(d.rollTargetSlot)) {
+        document.getElementById(d.rollTargetSlot).textContent = target2D;
+      }
+      if (finishedRollKey !== rollKey) {
+        finishOneMinuteRoll(d, rollKey);
+      }
       return;
     }
 
-    if (activeLock && (activeLock.stateKey !== stateKey || activeLock.twoD !== admin2D)) {
-      clearHoldLock();
-    }
-
-    lastRollState = null;
-    isRollingNow = false;
-    if (rollTimer) clearTimeout(rollTimer);
-    if (marketTimer) clearInterval(marketTimer);
+    // 3) Normal / reset state (rollStart === 0)
+    stopRollMotion();
+    stopMarketMotion();
+    activeRollKey = null;
+    finishedRollKey = null;
     highlightRollingSlot(null);
 
-    const aligned = alignMarketWith2D(admin2D, d.setVal, d.marketVal);
-    const nextSet = d.setVal ? parseNum(d.setVal, aligned.setNum) : aligned.setNum;
-    const nextVal = d.marketVal ? parseNum(d.marketVal, aligned.valNum) : aligned.valNum;
-
+    const nextSet = parseNum(d.setVal, 1451.98);
+    const nextVal = parseNum(d.marketVal, 41483.79);
     const dirSet = nextSet > liveSetNum ? 'tick-up' : (nextSet < liveSetNum ? 'tick-down' : '');
     const dirVal = nextVal > liveValNum ? 'tick-up' : (nextVal < liveValNum ? 'tick-down' : '');
     liveSetNum = nextSet;
     liveValNum = nextVal;
 
     setMarketDisplay(formatNum(nextSet), formatNum(nextVal), dirSet, dirVal);
-    setMainDigits(admin2D, false);
+    setMainDigits(target2D, false);
+    startContinuousMarketMotion(nextSet, nextVal, nextSet, nextVal, false, 0, 0);
   }
 
   function normalizeHistory(raw) {
