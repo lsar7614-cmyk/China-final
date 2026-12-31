@@ -517,9 +517,9 @@
         <input type="date" id="dateInput">
       </div>
       <div class="field">
-        <label>Target Slot for Roll (Auto = First Empty "--")</label>
+        <label>Target Slot for Roll (Auto = Time-Matched Empty Slot)</label>
         <select id="targetSlotSelect">
-          <option value="auto">Auto (Next empty -- slot)</option>
+          <option value="auto">Auto (Time-matched / Next empty -- slot)</option>
           <option value="s9">9:00AM</option>
           <option value="s11">11:00AM</option>
           <option value="s13">1:00PM</option>
@@ -566,6 +566,7 @@
   const CACHE_KEY = 'china_2d_cache';
   const HISTORY_CACHE_KEY = 'china_2d_history_cache';
   const SLOT_IDS = ['s9', 's11', 's13', 's15', 's17', 's19'];
+  const SLOT_HOURS = { s9: 9, s11: 11, s13: 13, s15: 15, s17: 17, s19: 19 };
   let rollTimer = null;
   let historyMap = {};
 
@@ -725,9 +726,32 @@
     }, 4000);
   }
 
+  // Time-aware auto slot selection:
+  // Matches current clock hour to nearest session slot if empty, otherwise first empty "--" slot
   function getTargetSlotId() {
     const s = getSettings();
     if (s.targetSlot && s.targetSlot !== 'auto') return s.targetSlot;
+
+    const now = new Date();
+    const curHourDecimal = now.getHours() + now.getMinutes() / 60;
+
+    let bestSlot = null;
+    let bestDiff = Infinity;
+
+    for (const id of SLOT_IDS) {
+      const val = document.getElementById(id).value.trim();
+      const isEmpty = (val === '' || val === '--');
+      if (isEmpty) {
+        const diff = Math.abs(SLOT_HOURS[id] - curHourDecimal);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestSlot = id;
+        }
+      }
+    }
+
+    if (bestSlot) return bestSlot;
+
     for (const id of SLOT_IDS) {
       const val = document.getElementById(id).value.trim();
       if (val === '' || val === '--') return id;
@@ -844,7 +868,7 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       await syncCurrentToHistory(data);
       if (withRoll) {
-        showMsg('1-Min Roll Active! Will auto-place to slot...', '#10c98f');
+        showMsg('1-Min Roll Active (' + (activeSlotId || 'auto') + ')...', '#10c98f');
       } else if (!rollFinished) {
         showMsg('Updated successfully!', '#10c98f');
       }
