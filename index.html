@@ -225,7 +225,7 @@
     font-weight: 800;
     color: #fff6dc;
     font-variant-numeric: tabular-nums;
-    transition: color 0.18s ease;
+    transition: color 0.22s ease;
   }
 
   .info-val.tick-up { color: #69f0ae; }
@@ -544,7 +544,7 @@
   const HISTORY_ENDPOINT = DB_URL + '/china2dHistory.json';
   const CACHE_KEY = 'china_2d_cache';
   const HISTORY_CACHE_KEY = 'china_2d_history_cache';
-  const HOLD_AFTER_ROLL_MS = 15 * 60 * 1000; // 15 minutes frozen after result
+  const HOLD_AFTER_ROLL_MS = 15 * 60 * 1000;
 
   const SLOT_META = [
     { id: 's9', label: '9:00 am' },
@@ -557,6 +557,7 @@
 
   let activeRollKey = null;
   let rollTickTimer = null;
+  let valueClimbTimer = null;
   let idleMarketTimer = null;
   let currentData = null;
   let historyListData = [];
@@ -578,7 +579,6 @@
     return String(raw).replace(/\D/g, '').padStart(2, '0').slice(-2);
   }
 
-  // Enforce Thailand 2D rule: SET last digit = 1st digit, Value last digit = 2nd digit
   function alignSetValueTo2D(twoD, rawSetStr, rawValStr) {
     const clean = String(twoD || '00').replace(/\D/g, '').padStart(2, '0').slice(-2);
     const d1 = clean[0];
@@ -621,32 +621,37 @@
       clearTimeout(rollTickTimer);
       rollTickTimer = null;
     }
+    if (valueClimbTimer) {
+      clearInterval(valueClimbTimer);
+      valueClimbTimer = null;
+    }
     if (idleMarketTimer) {
       clearInterval(idleMarketTimer);
       idleMarketTimer = null;
     }
   }
 
-  // Idle live market motion (when not in 1-min roll and not in 15-min freeze)
   function startIdleMarketMotion(d) {
     if (idleMarketTimer) return;
     let curSet = parseNum(d.setVal, 1451.20);
     let curVal = parseNum(d.marketVal, 41483.20);
 
     idleMarketTimer = setInterval(() => {
-      const nextSet = curSet + (Math.random() - 0.5) * 0.45;
-      const nextVal = curVal + (Math.random() - 0.5) * 24;
+      // Smooth moderate climb with small natural pullbacks (not single-digit spinning)
+      const nextSet = curSet + (Math.random() - 0.45) * 0.65;
+      const nextVal = curVal + (Math.random() - 0.35) * 38;
       const dirSet = nextSet >= curSet ? 'tick-up' : 'tick-down';
       const dirVal = nextVal >= curVal ? 'tick-up' : 'tick-down';
       curSet = nextSet;
       curVal = nextVal;
       setMarketDisplay(formatNum(curSet), formatNum(curVal), dirSet, dirVal);
-    }, 900);
+    }, 1100);
   }
 
   // 1-Min Roll:
-  // 1st digit & SET are FROZEN to exact admin target.
-  // 2nd digit & Value's last digit roll together and stop at exact target on 60s.
+  // - 1st digit & SET stay fixed
+  // - 2nd digit steps smoothly toward target
+  // - Value climbs and dips naturally across the whole number (not just 1 trailing digit)
   function startOneMinuteRoll(d, startMs, durationMs, rollKey) {
     stopTimers();
     activeRollKey = rollKey;
@@ -656,21 +661,43 @@
     const targetSecond = parseInt(final2D[1], 10);
 
     const alignedFinal = alignSetValueTo2D(final2D, d.rollSetVal || d.setVal, d.rollMarketVal || d.marketVal);
-    const fixedSetStr = alignedFinal.setStr; // SET stays frozen while 1st digit is fixed
-    const valPrefix = alignedFinal.valStr.slice(0, -1);
+    const fixedSetStr = alignedFinal.setStr;
+    const finalValNum = parseNum(alignedFinal.valStr, 41483.20);
 
+    let runningVal = Math.max(1000, finalValNum - (140 + Math.random() * 120));
     highlightRollingSlot(d.rollTargetSlot || '');
 
-    let currentSecond = (targetSecond + 1) % 10;
+    valueClimbTimer = setInterval(() => {
+      const elapsed = Date.now() - startMs;
+      const remaining = durationMs - elapsed;
 
-    function tick() {
+      if (remaining <= 0) {
+        clearInterval(valueClimbTimer);
+        valueClimbTimer = null;
+        runningVal = finalValNum;
+        setMarketDisplay(fixedSetStr, formatNum(finalValNum), '', '');
+        return;
+      }
+
+      const progress = Math.min(1, Math.max(0, elapsed / durationMs));
+      const desiredVal = (finalValNum - 160) + 160 * progress;
+      const wave = (Math.random() - 0.35) * 28 * (1 - progress * 0.55);
+      const nextVal = desiredVal + wave;
+      const dirVal = nextVal >= runningVal ? 'tick-up' : 'tick-down';
+      runningVal = nextVal;
+      setMarketDisplay(fixedSetStr, formatNum(runningVal), '', dirVal);
+    }, 1050);
+
+    let currentSecond = (targetSecond + 2) % 10;
+
+    function tickSecond() {
       const elapsed = Date.now() - startMs;
       const remaining = durationMs - elapsed;
 
       if (remaining <= 0) {
         stopTimers();
         setMainDigits(final2D, false);
-        setMarketDisplay(fixedSetStr, alignedFinal.valStr, '', '');
+        setMarketDisplay(fixedSetStr, formatNum(finalValNum), '', '');
         highlightRollingSlot(null);
         if (d.rollTargetSlot && document.getElementById(d.rollTargetSlot)) {
           document.getElementById(d.rollTargetSlot).textContent = final2D;
@@ -680,22 +707,21 @@
       }
 
       const progress = Math.min(1, Math.max(0, elapsed / durationMs));
-      const stepDelay = Math.round(450 + Math.pow(progress, 1.7) * 2100);
+      const stepDelay = Math.round(550 + Math.pow(progress, 1.7) * 2200);
 
-      if (remaining <= 2600) {
+      if (remaining <= 2800) {
         currentSecond = targetSecond;
       } else {
         currentSecond = (currentSecond + 1) % 10;
       }
 
       setMainDigits(firstDigit + String(currentSecond), true);
-      setMarketDisplay(fixedSetStr, valPrefix + String(currentSecond), '', 'tick-up');
-      rollTickTimer = setTimeout(tick, stepDelay);
+      rollTickTimer = setTimeout(tickSecond, stepDelay);
     }
 
     setMainDigits(firstDigit + String(currentSecond), true);
-    setMarketDisplay(fixedSetStr, valPrefix + String(currentSecond), '', '');
-    rollTickTimer = setTimeout(tick, 450);
+    setMarketDisplay(fixedSetStr, formatNum(runningVal), '', 'tick-up');
+    rollTickTimer = setTimeout(tickSecond, 550);
   }
 
   function renderData(d) {
@@ -716,7 +742,6 @@
     const target2D = getTarget2D(d);
     const rollKey = rollStart + '_' + target2D + '_' + (d.rollTargetSlot || '');
 
-    // 1) Active 1-Min Roll (SET & 1st digit frozen, Value & 2nd digit rolling)
     if (rollStart > 0 && now >= rollStart && now < rollEnd) {
       if (activeRollKey !== rollKey) {
         startOneMinuteRoll(d, rollStart, rollDuration, rollKey);
@@ -724,7 +749,6 @@
       return;
     }
 
-    // 2) Frozen for 15 minutes right after 1-min roll completes
     if (rollStart > 0 && now >= rollEnd && now < freezeEnd) {
       stopTimers();
       activeRollKey = null;
@@ -738,7 +762,6 @@
       return;
     }
 
-    // 3) Normal idle state after 15 minutes (or after Reset)
     activeRollKey = null;
     highlightRollingSlot(null);
     const aligned = alignSetValueTo2D(target2D, d.setVal, d.marketVal);
