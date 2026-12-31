@@ -419,12 +419,10 @@
         <path d="M101 612 L127 586 L153 612 Z" fill="#6b2809"/>
         <rect x="115" y="576" width="24" height="12" rx="1" fill="#3d2406"/>
         <path d="M111 576 L127 560 L143 576 Z" fill="#7d2e0b"/>
-
         <rect x="242" y="514" width="42" height="48" rx="2"/>
         <path d="M234 514 L263 485 L292 514 Z" fill="#6b2809"/>
         <rect x="250" y="474" width="26" height="13" rx="1" fill="#3d2406"/>
         <path d="M245 474 L263 456 L281 474 Z" fill="#7d2e0b"/>
-
         <rect x="366" y="408" width="36" height="42" rx="2"/>
         <path d="M359 408 L384 384 L409 408 Z" fill="#6b2809"/>
       </g>
@@ -449,7 +447,7 @@
     </div>
 
     <div class="main-number-wrap">
-      <input type="text" class="main-input" id="main2d" maxlength="2" value="00">
+      <input type="text" class="main-input" id="main2d" maxlength="2" value="00" oninput="onMain2DInput()">
     </div>
 
     <div class="status-pill-wrap">
@@ -458,12 +456,12 @@
 
     <div class="grid-2">
       <div class="info-card">
-        <div class="info-label">SET</div>
-        <input type="text" class="card-input" id="setVal" value="1,451.98">
+        <div class="info-label">SET (last digit = 1st)</div>
+        <input type="text" class="card-input" id="setVal" value="1,451.20">
       </div>
       <div class="info-card value-card">
-        <div class="info-label">Value</div>
-        <input type="text" class="card-input" id="marketVal" value="41,483.79">
+        <div class="info-label">Value (last digit = 2nd)</div>
+        <input type="text" class="card-input" id="marketVal" value="41,483.20">
       </div>
     </div>
 
@@ -530,14 +528,6 @@
           <option value="s19">7:00PM</option>
         </select>
       </div>
-      <div class="field">
-        <label>Final Stop SET (Optional - defaults to SET box)</label>
-        <input type="text" id="rollSetInput" placeholder="e.g. 1,452.40">
-      </div>
-      <div class="field">
-        <label>Final Stop Value (Optional - defaults to Value box)</label>
-        <input type="text" id="rollValInput" placeholder="e.g. 41,520.10">
-      </div>
       <div class="modal-actions-2">
         <button class="btn btn-outline" onclick="closeSettings()">Close</button>
         <button class="btn btn-danger" onclick="resetDayNumbers()">Reset Day</button>
@@ -585,23 +575,58 @@
     return digitsOnly.padStart(2, '0').slice(-2);
   }
 
+  function parseNum(str, fallback) {
+    const n = parseFloat(String(str || '').replace(/,/g, ''));
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function formatNum(num) {
+    return num.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  // Thailand 2D exact rule:
+  // Last decimal digit of SET  === 1st digit of 2D
+  // Last decimal digit of Value === 2nd digit of 2D
+  function alignSetValueTo2D(twoD, rawSetStr, rawValStr) {
+    const clean = normalize2D(twoD);
+    const d1 = clean[0];
+    const d2 = clean[1];
+
+    const baseSetStr = formatNum(parseNum(rawSetStr, 1451.20));
+    const baseValStr = formatNum(parseNum(rawValStr, 41483.20));
+
+    const newSetStr = baseSetStr.slice(0, -1) + d1;
+    const newValStr = baseValStr.slice(0, -1) + d2;
+    return { setStr: newSetStr, valStr: newValStr };
+  }
+
+  function onMain2DInput() {
+    const el = document.getElementById('main2d');
+    const clean = String(el.value || '').replace(/\D/g, '').slice(0, 2);
+    el.value = clean;
+    if (clean.length === 2) {
+      const aligned = alignSetValueTo2D(clean, document.getElementById('setVal').value, document.getElementById('marketVal').value);
+      document.getElementById('setVal').value = aligned.setStr;
+      document.getElementById('marketVal').value = aligned.valStr;
+    }
+  }
+
   function getSettings() {
     try {
       const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
       return {
         dbUrl: s.dbUrl || DEFAULT_DB_URL,
         dateLabel: s.dateLabel || new Date().toISOString().slice(0, 10),
-        targetSlot: s.targetSlot || 'auto',
-        rollSetVal: s.rollSetVal || '',
-        rollMarketVal: s.rollMarketVal || ''
+        targetSlot: s.targetSlot || 'auto'
       };
     } catch (e) {
       return {
         dbUrl: DEFAULT_DB_URL,
         dateLabel: new Date().toISOString().slice(0, 10),
-        targetSlot: 'auto',
-        rollSetVal: '',
-        rollMarketVal: ''
+        targetSlot: 'auto'
       };
     }
   }
@@ -618,8 +643,6 @@
     document.getElementById('dbUrlInput').value = s.dbUrl.includes('YOUR-PROJECT-ID') ? '' : s.dbUrl;
     document.getElementById('dateInput').value = s.dateLabel;
     document.getElementById('targetSlotSelect').value = s.targetSlot || 'auto';
-    document.getElementById('rollSetInput').value = s.rollSetVal;
-    document.getElementById('rollValInput').value = s.rollMarketVal;
     document.getElementById('settingsModal').classList.add('open');
   }
 
@@ -631,10 +654,8 @@
     const dbUrl = document.getElementById('dbUrlInput').value.trim().replace(/\/+$/, '') || DEFAULT_DB_URL;
     const dateLabel = document.getElementById('dateInput').value || new Date().toISOString().slice(0, 10);
     const targetSlot = document.getElementById('targetSlotSelect').value || 'auto';
-    const rollSetVal = document.getElementById('rollSetInput').value.trim();
-    const rollMarketVal = document.getElementById('rollValInput').value.trim();
 
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ dbUrl, dateLabel, targetSlot, rollSetVal, rollMarketVal }));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ dbUrl, dateLabel, targetSlot }));
     updateStatusPill();
     closeSettings();
     showMsg('Settings saved', '#10c98f');
@@ -648,6 +669,9 @@
     highlightSlot(null);
 
     document.getElementById('main2d').value = '00';
+    const aligned = alignSetValueTo2D('00', document.getElementById('setVal').value, document.getElementById('marketVal').value);
+    document.getElementById('setVal').value = aligned.setStr;
+    document.getElementById('marketVal').value = aligned.valStr;
     SLOT_IDS.forEach(id => {
       document.getElementById(id).value = '--';
     });
@@ -655,8 +679,8 @@
     const s = getSettings();
     const clearedData = {
       main2d: '00',
-      setVal: document.getElementById('setVal').value.trim() || '1,451.98',
-      marketVal: document.getElementById('marketVal').value.trim() || '41,483.79',
+      setVal: aligned.setStr,
+      marketVal: aligned.valStr,
       s9: '--',
       s11: '--',
       s13: '--',
@@ -669,8 +693,8 @@
       rollDuration: 0,
       rollTarget: '00',
       rollTargetSlot: '',
-      rollSetVal: '',
-      rollMarketVal: ''
+      rollSetVal: aligned.setStr,
+      rollMarketVal: aligned.valStr
     };
 
     localStorage.setItem(CACHE_KEY, JSON.stringify(clearedData));
@@ -725,8 +749,8 @@
   function fillForm(d) {
     if (!d) return;
     document.getElementById('main2d').value = normalize2D(d.main2d || d.rollTarget || '00');
-    document.getElementById('setVal').value = d.setVal || '1,451.98';
-    document.getElementById('marketVal').value = d.marketVal || '41,483.79';
+    document.getElementById('setVal').value = d.setVal || '1,451.20';
+    document.getElementById('marketVal').value = d.marketVal || '41,483.20';
     SLOT_IDS.forEach(id => {
       document.getElementById(id).value = d[id] || '--';
     });
@@ -773,22 +797,23 @@
     } catch (e) {}
   }
 
-  async function saveData(withRoll, activeSlotId = '', rollFinished = false) {
+  async function saveData(withRoll, activeSlotId = '', rollFinished = false, rollStartMs = 0) {
     const s = getSettings();
     const targetNum = normalize2D(document.getElementById('main2d').value);
     document.getElementById('main2d').value = targetNum;
-    const now = Date.now();
 
-    const setInputVal = document.getElementById('setVal').value.trim() || '1,451.98';
-    const marketInputVal = document.getElementById('marketVal').value.trim() || '41,483.79';
-
-    const finalSetVal = s.rollSetVal ? s.rollSetVal.trim() : setInputVal;
-    const finalMarketVal = s.rollMarketVal ? s.rollMarketVal.trim() : marketInputVal;
+    const aligned = alignSetValueTo2D(
+      targetNum,
+      document.getElementById('setVal').value,
+      document.getElementById('marketVal').value
+    );
+    document.getElementById('setVal').value = aligned.setStr;
+    document.getElementById('marketVal').value = aligned.valStr;
 
     const data = {
       main2d: targetNum,
-      setVal: setInputVal,
-      marketVal: marketInputVal,
+      setVal: aligned.setStr,
+      marketVal: aligned.valStr,
       s9: document.getElementById('s9').value.trim() || '--',
       s11: document.getElementById('s11').value.trim() || '--',
       s13: document.getElementById('s13').value.trim() || '--',
@@ -797,12 +822,12 @@
       s19: document.getElementById('s19').value.trim() || '--',
       dateLabel: s.dateLabel,
       updated: new Date().toLocaleString(),
-      rollStart: withRoll ? now : 0,
-      rollDuration: withRoll ? 60000 : 0,
+      rollStart: withRoll ? (rollStartMs || Date.now()) : (rollFinished ? rollStartMs : 0),
+      rollDuration: (withRoll || rollFinished) ? 60000 : 0,
       rollTarget: targetNum,
       rollTargetSlot: activeSlotId || '',
-      rollSetVal: finalSetVal,
-      rollMarketVal: finalMarketVal
+      rollSetVal: aligned.setStr,
+      rollMarketVal: aligned.valStr
     };
 
     localStorage.setItem(CACHE_KEY, JSON.stringify(data));
@@ -812,7 +837,7 @@
       return;
     }
 
-    showMsg(rollFinished ? ('Auto-filled ' + targetNum + ' to slot!') : (withRoll ? 'Starting 1-minute roll...' : 'Syncing to DB...'), '#ffd54f');
+    showMsg(rollFinished ? ('Stopped & saved ' + targetNum + ' (15m hold)!') : (withRoll ? 'Starting 1-minute roll...' : 'Syncing to DB...'), '#ffd54f');
 
     try {
       const res = await fetch(s.dbUrl + '/china2d.json', {
@@ -823,7 +848,7 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       await syncCurrentToHistory(data);
       if (withRoll) {
-        showMsg('1-Min Roll Active! First digit fixed, second rolling...', '#10c98f');
+        showMsg('1-Min Roll Active! SET fixed, Value rolling...', '#10c98f');
       } else if (!rollFinished) {
         showMsg('Updated successfully!', '#10c98f');
       }
@@ -839,15 +864,16 @@
     const targetNum = normalize2D(document.getElementById('main2d').value);
     document.getElementById('main2d').value = targetNum;
 
+    const startMs = Date.now();
     if (targetSlotId) highlightSlot(targetSlotId);
-    saveData(true, targetSlotId, false);
+    saveData(true, targetSlotId, false, startMs);
 
     rollTimer = setTimeout(() => {
       if (targetSlotId && document.getElementById(targetSlotId)) {
         document.getElementById(targetSlotId).value = targetNum;
       }
       highlightSlot(null);
-      saveData(false, targetSlotId, true);
+      saveData(false, targetSlotId, true, startMs);
       rollTimer = null;
     }, 60000);
   }
