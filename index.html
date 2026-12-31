@@ -545,6 +545,7 @@
   const CACHE_KEY = 'china_2d_cache';
   const HISTORY_CACHE_KEY = 'china_2d_history_cache';
   const HOLD_AFTER_ROLL_MS = 15 * 60 * 1000;
+  const POLL_INTERVAL_MS = 5000; // 5 စက္ကန့်တစ်ခါ (bandwidth သက်သာအောင်)
 
   const SLOT_META = [
     { id: 's9', label: '9:00 am' },
@@ -559,6 +560,7 @@
   let rollTickTimer = null;
   let valueClimbTimer = null;
   let idleMarketTimer = null;
+  let livePollTimer = null;
   let currentData = null;
   let historyListData = [];
 
@@ -637,7 +639,6 @@
     let curVal = parseNum(d.marketVal, 41483.20);
 
     idleMarketTimer = setInterval(() => {
-      // Smooth moderate climb with small natural pullbacks (not single-digit spinning)
       const nextSet = curSet + (Math.random() - 0.45) * 0.65;
       const nextVal = curVal + (Math.random() - 0.35) * 38;
       const dirSet = nextSet >= curSet ? 'tick-up' : 'tick-down';
@@ -648,10 +649,6 @@
     }, 1100);
   }
 
-  // 1-Min Roll:
-  // - 1st digit & SET stay fixed
-  // - 2nd digit steps smoothly toward target
-  // - Value climbs and dips naturally across the whole number (not just 1 trailing digit)
   function startOneMinuteRoll(d, startMs, durationMs, rollKey) {
     stopTimers();
     activeRollKey = rollKey;
@@ -829,7 +826,7 @@
       }
 
       if (!DB_URL || DB_URL.includes('YOUR-PROJECT-ID')) return;
-      const res = await fetch(HISTORY_ENDPOINT + '?t=' + Date.now(), { cache: 'no-store' });
+      const res = await fetch(HISTORY_ENDPOINT, { cache: 'no-store' });
       if (!res.ok) return;
       const raw = await res.json();
       localStorage.setItem(HISTORY_CACHE_KEY, JSON.stringify(raw || {}));
@@ -844,7 +841,7 @@
       if (cached && !currentData) renderData(JSON.parse(cached));
 
       if (!DB_URL || DB_URL.includes('YOUR-PROJECT-ID')) return;
-      const res = await fetch(DATA_ENDPOINT + '?t=' + Date.now(), { cache: 'no-store' });
+      const res = await fetch(DATA_ENDPOINT, { cache: 'no-store' });
       if (!res.ok) return;
       const d = await res.json();
       if (d) {
@@ -854,10 +851,31 @@
     } catch (e) {}
   }
 
+  function startLivePolling() {
+    if (livePollTimer) return;
+    livePollTimer = setInterval(loadData, POLL_INTERVAL_MS);
+  }
+
+  function stopLivePolling() {
+    if (livePollTimer) {
+      clearInterval(livePollTimer);
+      livePollTimer = null;
+    }
+  }
+
+  // App/Tab ကို minimize လုပ်ထားချိန် data မဆွဲဘဲ ပြန်ဖွင့်မှ ဆွဲမယ်
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopLivePolling();
+    } else {
+      loadData();
+      startLivePolling();
+    }
+  });
+
   loadData();
   loadHistory();
-  setInterval(loadData, 2000);
-  setInterval(loadHistory, 6000);
+  startLivePolling();
 </script>
 </body>
 </html>
